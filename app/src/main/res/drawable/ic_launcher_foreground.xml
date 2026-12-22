@@ -1,0 +1,33 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Cute golden-cream egg -->
+    <path
+        android:fillColor="#FFF5D6"
+        android:pathData="M54,22 C69,22 78,42 78,60 C78,76 68,86 54,86 C40,86 30,76 30,60 C30,42 39,22 54,22 Z" />
+    <!-- Soft egg highlight -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.6"
+        android:pathData="M43,34 C46,30 50,32 48,38 C46,44 41,46 39,42 C38,39 40,36 43,34 Z" />
+    <!-- Playful crack zig-zag -->
+    <path
+        android:strokeColor="#FF7A59"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M34,55 L44,50 L51,57 L60,49 L68,56 L75,52" />
+    <!-- Happy eyes -->
+    <path
+        android:fillColor="#2D2438"
+        android:pathData="M44,64m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+    <path
+        android:fillColor="#2D2438"
+        android:pathData="M64,64m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+    <!-- Laughing mouth -->
+    <path
+        android:fillColor="#FF5252"
+        android:pathData="M48,70 Q54,78 60,70 Z" />
+</vector>
