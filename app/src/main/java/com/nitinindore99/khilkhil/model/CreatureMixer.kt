@@ -10,17 +10,20 @@ import kotlin.random.Random
 object CreatureMixer {
 
     fun mix(a: CreatureDna, b: CreatureDna): CreatureDna {
-        val (first, second) = if (a.seed < b.seed || (a.seed == b.seed && a.name <= b.name)) {
+        val qrA = a.toQrString()
+        val qrB = b.toQrString()
+        val (first, second) = if (
+            a.seed < b.seed || (a.seed == b.seed && qrA <= qrB)
+        ) {
             a to b
         } else {
             b to a
         }
 
         val digest = MessageDigest.getInstance("SHA-256").apply {
-            update(first.seed.toString().toByteArray())
-            update(second.seed.toString().toByteArray())
-            update(first.laughType.ordinal.toByte())
-            update(second.laughType.ordinal.toByte())
+            update(first.toBinaryPayload())
+            update(0x2D.toByte())
+            update(second.toBinaryPayload())
         }.digest()
 
         var babySeed = 0L
@@ -48,7 +51,10 @@ object CreatureMixer {
 
         val babyType = if (rng.nextBoolean()) first.laughType else second.laughType
         val isGoldenMutation = rng.nextFloat() < 0.05f // 5% golden mutation
-        val babyName = "${first.name.take(4)}${second.name.takeLast(4)}".ifBlank { "BabyKhil" }
+
+        val part1 = first.name.trim().take(4).ifBlank { "Khil" }
+        val part2 = second.name.trim().takeLast(4).lowercase().ifBlank { "pop" }
+        val babyName = "$part1$part2"
 
         return CreatureDna(
             seed = babySeed,

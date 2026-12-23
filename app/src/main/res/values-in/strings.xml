@@ -1,0 +1,87 @@
+<resources>
+    <string name="app_name">Khilkhil</string>
+    <string name="egg_pitch">Telur ini hanya retak kalau kamu tertawa!</string>
+    <string name="btn_laugh">Tertawa!</string>
+    <string name="btn_listening">Mendengarkan…</string>
+    <string name="phase_measuring_noise">Mengukur suara ruangan (0,5 dtk)…</string>
+    <string name="phase_laugh_now">Tertawalah ke mikrofon! (4 dtk)</string>
+    <string name="phase_analyzing">Memeriksa tawamu…</string>
+    <string name="noisy_room_tip">Ruangan agak bising! Dekatkan ke mikrofon agar lebih akurat.</string>
+
+    <string name="not_a_laugh_title">Hihi! Telurnya kegelian, belum retak!</string>
+    <string name="not_a_laugh_body">Hanya tawa sungguhan yang bisa menetaskan telur ini. Ayo tertawa lagi!</string>
+    <string name="not_a_laugh_quiet">Terlalu pelan! Tertawalah sedikit lebih keras.</string>
+    <string name="not_a_laugh_try_again">Coba tertawa lagi!</string>
+
+    <string name="mic_permission_title">Mikrofon diperlukan untuk mendengar tawamu</string>
+    <string name="mic_permission_body">Khilkhil berjalan 100% di HP-mu—tidak ada data yang dikirim ke mana pun.</string>
+    <string name="cam_permission_title">Kamera diperlukan untuk memindai QR</string>
+    <string name="cam_permission_body">Arahkan kamera ke kartu QR Khilkhil temanmu untuk menggabungkan makhluk.</string>
+    <string name="btn_grant_permission">Izinkan</string>
+    <string name="btn_open_settings">Buka Pengaturan</string>
+
+    <string name="laugh_type_firecracker">Petasan</string>
+    <string name="laugh_desc_firecracker">Ledakan tawa cepat dan beruntun!</string>
+    <string name="laugh_type_earthquake">Gempa</string>
+    <string name="laugh_desc_earthquake">Tawa lepas yang keras dan berat!</string>
+    <string name="laugh_type_birdie">Burung Kecil</string>
+    <string name="laugh_desc_birdie">Tawa bernada tinggi dan ceria!</string>
+    <string name="laugh_type_whistle">Peluit</string>
+    <string name="laugh_desc_whistle">Tawa ringan penuh udara!</string>
+    <string name="laugh_type_secret_giggle">Cekikikan Rahasia</string>
+    <string name="laugh_desc_secret_giggle">Cekikikan pelan yang menggemaskan!</string>
+    <string name="laugh_type_rocket">Roket</string>
+    <string name="laugh_desc_rocket">Nada menanjak meluncur ke bulan!</string>
+    <string name="rare_golden_badge">★ EMAS LANGKA</string>
+
+    <string name="hatched_title">Menetas!</string>
+    <string name="name_creature_label">Beri nama makhlukmu</string>
+    <string name="btn_save_zoo">Simpan ke Zoo</string>
+    <string name="btn_replay">Putar Ulang</string>
+    <string name="btn_sing">Bernyanyi</string>
+    <string name="btn_share_video">Bagikan Video (~8 dtk)</string>
+    <string name="btn_share_qr_card">Bagikan Kartu QR</string>
+    <string name="toggle_real_voice">Pakai suara asliku</string>
+    <string name="toggle_song_only">Hanya lagu makhluk</string>
+    <string name="exporting_video">Membuat video…</string>
+    <string name="video_end_card_headline">Seperti apa bentuk TAWAMU?</string>
+    <string name="qr_card_prompt">Gabungkan milikmu dengan milikku</string>
+    <string name="generation_label">Gen %1$d</string>
+    <string name="family_tree_title">Silsilah Keluarga</string>
+    <string name="parents_label">Orang tua: %1$s + %2$s</string>
+
+    <string name="nav_mix">Gabung</string>
+    <string name="nav_zoo">Zoo</string>
+    <string name="mix_title">Gabungkan Bayi</string>
+    <string name="mix_pick_mine">1. Pilih makhlukmu</string>
+    <string name="mix_no_creatures">Tetaskan makhluk pertamamu sebelum menggabungkan!</string>
+    <string name="mix_my_qr">Kode QR-mu</string>
+    <string name="mix_friend_step">2. Tambahkan makhluk teman</string>
+    <string name="btn_scan_qr">Pindai QR</string>
+    <string name="btn_import_photo">Pilih Foto</string>
+    <string name="scan_qr_hint">Arahkan kamera ke kode QR Khilkhil</string>
+    <string name="invalid_qr_error">Tidak menemukan kode QR Khilkhil yang valid di gambar itu.</string>
+    <string name="baby_hatched_title">Bayi baru menetas!</string>
+    <string name="btn_close">Tutup</string>
+
+    <string name="zoo_title">Zoo Milikmu</string>
+    <string name="zoo_empty">Belum ada makhluk! Tertawalah di depan telur untuk menetaskannya.</string>
+    <string name="btn_delete">Hapus</string>
+    <string name="delete_confirm_title">Hapus %1$s?</string>
+    <string name="delete_confirm_body">Ini menghapus makhluk dan file audio tawanya yang tersimpan.</string>
+    <string name="btn_cancel">Batal</string>
+
+    <string name="about_title">Tentang Khilkhil</string>
+    <string name="about_privacy">100% di perangkat, offline, tanpa izin internet, tanpa server, tanpa iklan.</string>
+    <string name="about_dev">Pengembang: Nithin Rajput</string>
+    <string name="about_email">Email: nitinindore99@gmail.com</string>
+    <string name="about_github">GitHub: github-nitinindore99</string>
+    <string name="debug_load_wav">Debug: Muat WAV</string>
+    <string name="debug_gallery">Debug: Galeri 30</string>
+
+    <string name="cd_egg">Telur Khilkhil bergoyang</string>
+    <string name="cd_creature">%1$s, %2$s</string>
+    <string name="cd_about">Tentang Khilkhil</string>
+    <string name="cd_back">Kembali</string>
+    <string name="cd_qr_code">Kode QR untuk %1$s</string>
+</resources>

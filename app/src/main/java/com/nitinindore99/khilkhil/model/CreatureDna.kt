@@ -1,21 +1,27 @@
 package com.nitinindore99.khilkhil.model
 
-import android.util.Base64
+import androidx.annotation.StringRes
+import com.nitinindore99.khilkhil.R
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.util.Base64
 import java.util.zip.CRC32
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-enum class LaughType(val displayName: String, val emoji: String) {
-    FIRECRACKER("Firecracker", "🧨"),
-    EARTHQUAKE("Earthquake", "🌋"),
-    BIRDIE("Birdie", "🐦"),
-    WHISTLE("Whistle", "🌬️"),
-    SECRET_GIGGLE("Secret Giggle", "🤭"),
-    ROCKET("Rocket", "🚀")
+enum class LaughType(
+    val emoji: String,
+    @StringRes val labelRes: Int,
+    @StringRes val descRes: Int
+) {
+    FIRECRACKER("🧨", R.string.laugh_type_firecracker, R.string.laugh_desc_firecracker),
+    EARTHQUAKE("🌋", R.string.laugh_type_earthquake, R.string.laugh_desc_earthquake),
+    BIRDIE("🐦", R.string.laugh_type_birdie, R.string.laugh_desc_birdie),
+    WHISTLE("🌬️", R.string.laugh_type_whistle, R.string.laugh_desc_whistle),
+    SECRET_GIGGLE("🤭", R.string.laugh_type_secret_giggle, R.string.laugh_desc_secret_giggle),
+    ROCKET("🚀", R.string.laugh_type_rocket, R.string.laugh_desc_rocket)
 }
 
 data class AudioFeatures(
@@ -42,7 +48,7 @@ data class CreatureDna(
         require(contour.size == CONTOUR_SIZE) { "Contour must have $CONTOUR_SIZE points" }
     }
 
-    fun toQrString(): String {
+    fun toBinaryPayload(): ByteArray {
         val baos = ByteArrayOutputStream()
         val dos = DataOutputStream(baos)
         dos.writeByte(version)
@@ -60,20 +66,23 @@ data class CreatureDna(
         dos.writeShort(generation.coerceIn(1, 65535))
         dos.writeByte(if (isRare) 1 else 0)
 
-        val nameBytes = name.take(20).toByteArray(Charsets.UTF_8)
+        val nameBytes = truncateUtf8(name.ifBlank { "Khil" }, MAX_NAME_BYTES)
         dos.writeByte(nameBytes.size)
         dos.write(nameBytes)
 
         val parents = parentNames.take(2)
         dos.writeByte(parents.size)
         for (p in parents) {
-            val pBytes = p.take(16).toByteArray(Charsets.UTF_8)
+            val pBytes = truncateUtf8(p, MAX_PARENT_NAME_BYTES)
             dos.writeByte(pBytes.size)
             dos.write(pBytes)
         }
         dos.flush()
+        return baos.toByteArray()
+    }
 
-        val payload = baos.toByteArray()
+    fun toQrString(): String {
+        val payload = toBinaryPayload()
         val crc = CRC32().apply { update(payload) }.value.toInt()
         val withCrc = ByteArrayOutputStream(payload.size + 4).apply {
             write(payload)
@@ -83,10 +92,7 @@ data class CreatureDna(
             write(crc and 0xFF)
         }.toByteArray()
 
-        val encoded = Base64.encodeToString(
-            withCrc,
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-        )
+        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(withCrc)
         return "$QR_PREFIX$encoded"
     }
 
@@ -121,15 +127,25 @@ data class CreatureDna(
         const val CURRENT_VERSION = 1
         const val CONTOUR_SIZE = 16
         const val QR_PREFIX = "KK1:"
+        private const val MAX_NAME_BYTES = 24
+        private const val MAX_PARENT_NAME_BYTES = 18
+
+        private fun truncateUtf8(input: String, maxBytes: Int): ByteArray {
+            val bytes = input.trim().toByteArray(Charsets.UTF_8)
+            if (bytes.size <= maxBytes) return bytes
+            var end = maxBytes
+            while (end > 0 && (bytes[end].toInt() and 0xC0) == 0x80) {
+                end--
+            }
+            return bytes.copyOf(end)
+        }
 
         fun fromQrString(qr: String): CreatureDna? {
-            if (!qr.startsWith(QR_PREFIX)) return null
+            val trimmed = qr.trim()
+            if (!trimmed.startsWith(QR_PREFIX) || trimmed.length > 320) return null
             return try {
-                val raw = Base64.decode(
-                    qr.removePrefix(QR_PREFIX),
-                    Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-                )
-                if (raw.size < 41) return null
+                val raw = Base64.getUrlDecoder().decode(trimmed.removePrefix(QR_PREFIX))
+                if (raw.size < 45) return null
                 val payload = raw.copyOfRange(0, raw.size - 4)
                 val expectedCrc = ((raw[raw.size - 4].toInt() and 0xFF) shl 24) or
                     ((raw[raw.size - 3].toInt() and 0xFF) shl 16) or
@@ -150,23 +166,32 @@ data class CreatureDna(
                 val zcr = dis.readUnsignedShort() / 65535f
                 val contour = FloatArray(CONTOUR_SIZE) { dis.readUnsignedByte() / 255f }
                 val typeOrd = dis.readUnsignedByte()
-                val laughType = LaughType.entries.getOrElse(typeOrd) { LaughType.FIRECRACKER }
+                if (typeOrd !in LaughType.entries.indices) return null
+                val laughType = LaughType.entries[typeOrd]
                 val generation = dis.readUnsignedShort()
-                val isRare = dis.readUnsignedByte() == 1
+                if (generation < 1) return null
+                val rareByte = dis.readUnsignedByte()
+                if (rareByte != 0 && rareByte != 1) return null
+                val isRare = rareByte == 1
 
-                val nameLen = dis.readUnsignedByte().coerceAtMost(40)
+                val nameLen = dis.readUnsignedByte()
+                if (nameLen > 40 || dis.available() < nameLen + 1) return null
                 val nameBytes = ByteArray(nameLen)
                 dis.readFully(nameBytes)
-                val name = String(nameBytes, Charsets.UTF_8)
+                val name = String(nameBytes, Charsets.UTF_8).ifBlank { "Khil" }
 
-                val parentCount = dis.readUnsignedByte().coerceAtMost(2)
+                val parentCount = dis.readUnsignedByte()
+                if (parentCount > 2) return null
                 val parents = mutableListOf<String>()
                 repeat(parentCount) {
-                    val pLen = dis.readUnsignedByte().coerceAtMost(40)
+                    if (dis.available() < 1) return null
+                    val pLen = dis.readUnsignedByte()
+                    if (pLen > 40 || dis.available() < pLen) return null
                     val pBytes = ByteArray(pLen)
                     dis.readFully(pBytes)
                     parents.add(String(pBytes, Charsets.UTF_8))
                 }
+                if (dis.available() != 0) return null
 
                 CreatureDna(
                     version = version,
@@ -184,6 +209,34 @@ data class CreatureDna(
             }
         }
 
+        private val CUTE_NAMES = listOf(
+            "Giggles", "Piku", "Ladoo", "Chintu", "Momo",
+            "Zing", "Bubu", "Kiki", "Tutu", "Nori",
+            "Puff", "Bloop", "Sparky", "Dodo", "Fizzi",
+            "Chikoo", "Mishi", "Golu", "Tinku", "Pip"
+        )
+
+        fun fromAudio(
+            seed: Long,
+            features: AudioFeatures,
+            contour: FloatArray,
+            laughType: LaughType
+        ): CreatureDna {
+            val rng = Random(seed)
+            val isRare = rng.nextFloat() < 0.05f // 5% rare golden hatch
+            val defaultName = CUTE_NAMES[rng.nextInt(CUTE_NAMES.size)]
+            return CreatureDna(
+                seed = seed,
+                features = features,
+                contour = contour,
+                laughType = laughType,
+                generation = 1,
+                name = defaultName,
+                parentNames = emptyList(),
+                isRare = isRare
+            )
+        }
+
         fun randomForPreview(seed: Long): CreatureDna {
             val rng = Random(seed)
             val pitch = rng.nextFloat() * 550f + 120f
@@ -192,11 +245,6 @@ data class CreatureDna(
             val contour = FloatArray(CONTOUR_SIZE) {
                 (0.25f + rng.nextFloat() * 0.7f).coerceIn(0f, 1f)
             }
-            val names = listOf(
-                "Giggles", "Piku", "Ladoo", "Chintu", "Momo",
-                "Zing", "Bubu", "Kiki", "Tutu", "Nori",
-                "Puff", "Bloop", "Sparky", "Dodo", "Fizzi"
-            )
             return CreatureDna(
                 seed = seed,
                 features = AudioFeatures(
@@ -210,7 +258,7 @@ data class CreatureDna(
                 contour = contour,
                 laughType = LaughType.entries[rng.nextInt(LaughType.entries.size)],
                 generation = 1,
-                name = names[rng.nextInt(names.size)],
+                name = CUTE_NAMES[rng.nextInt(CUTE_NAMES.size)],
                 isRare = rng.nextFloat() < 0.12f
             )
         }

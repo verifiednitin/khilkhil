@@ -16,42 +16,50 @@ import kotlin.math.sin
  * tempo follows burstsPerSec.
  */
 object CreatureSongPlayer {
-    private const val SAMPLE_RATE = 22050
+    const val DEFAULT_SAMPLE_RATE = 22050
+
     // C major pentatonic across 2 octaves
     private val PENTATONIC_HZ = floatArrayOf(
         261.63f, 293.66f, 329.63f, 392.00f, 440.00f,
         523.25f, 587.33f, 659.25f, 783.99f, 880.00f
     )
 
+    fun synthesizeSongPcm(
+        dna: CreatureDna,
+        sampleRate: Int = DEFAULT_SAMPLE_RATE
+    ): Pair<ShortArray, Int> {
+        val stepMs = (1000f / (dna.features.burstsPerSec.coerceIn(1.5f, 8f) * 1.5f))
+            .toInt()
+            .coerceIn(100, 360)
+        val samplesPerNote = (sampleRate * stepMs) / 1000
+        val totalSamples = samplesPerNote * dna.contour.size
+        val pcm = ShortArray(totalSamples)
+        val pitchShift = if (dna.isRare) 1.25f else 1.0f
+
+        for (i in dna.contour.indices) {
+            val c = dna.contour[i].coerceIn(0f, 1f)
+            val noteIdx = (c * (PENTATONIC_HZ.size - 1)).toInt()
+            val freq = PENTATONIC_HZ[noteIdx] * pitchShift
+            val offset = i * samplesPerNote
+
+            for (s in 0 until samplesPerNote) {
+                val t = s.toFloat() / sampleRate
+                val env = exp(-t * 8.5).toFloat() * (1f - exp(-t * 140.0).toFloat())
+                val wave = sin(2.0 * PI * freq * t).toFloat() +
+                    0.28f * sin(4.0 * PI * freq * t).toFloat() +
+                    0.12f * sin(6.0 * PI * freq * t).toFloat()
+                pcm[offset + s] = (wave * env * 0.42f * 32767f)
+                    .toInt()
+                    .coerceIn(-32767, 32767)
+                    .toShort()
+            }
+        }
+        return pcm to stepMs
+    }
+
     suspend fun playSong(dna: CreatureDna, onNoteBeat: (Float) -> Unit = {}) =
         withContext(Dispatchers.IO) {
-            val stepMs = (1000f / (dna.features.burstsPerSec.coerceIn(1.5f, 8f) * 1.6f))
-                .toInt()
-                .coerceIn(90, 380)
-            val samplesPerNote = (SAMPLE_RATE * stepMs) / 1000
-            val totalSamples = samplesPerNote * dna.contour.size
-            val pcm = ShortArray(totalSamples)
-
-            val pitchShift = if (dna.isRare) 1.25f else 1.0f
-
-            for (i in dna.contour.indices) {
-                val c = dna.contour[i].coerceIn(0f, 1f)
-                val noteIdx = (c * (PENTATONIC_HZ.size - 1)).toInt()
-                val freq = PENTATONIC_HZ[noteIdx] * pitchShift
-                val offset = i * samplesPerNote
-
-                for (s in 0 until samplesPerNote) {
-                    val t = s.toFloat() / SAMPLE_RATE
-                    val env = exp(-t * 9.0).toFloat() * (1f - exp(-t * 120.0).toFloat())
-                    val wave = sin(2.0 * PI * freq * t).toFloat() +
-                        0.3f * sin(4.0 * PI * freq * t).toFloat()
-                    pcm[offset + s] = (wave * env * 0.45f * 32767f)
-                        .toInt()
-                        .coerceIn(-32767, 32767)
-                        .toShort()
-                }
-            }
-
+            val (pcm, stepMs) = synthesizeSongPcm(dna, DEFAULT_SAMPLE_RATE)
             val track = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
@@ -62,7 +70,7 @@ object CreatureSongPlayer {
                 .setAudioFormat(
                     AudioFormat.Builder()
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(SAMPLE_RATE)
+                        .setSampleRate(DEFAULT_SAMPLE_RATE)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build()
                 )
@@ -74,7 +82,7 @@ object CreatureSongPlayer {
                 track.write(pcm, 0, pcm.size)
                 track.play()
                 for (i in dna.contour.indices) {
-                    onNoteBeat(dna.contour[i])
+                    onNoteBeat(dna.contour[i].coerceIn(0.25f, 1f))
                     Thread.sleep(stepMs.toLong())
                 }
                 onNoteBeat(0f)

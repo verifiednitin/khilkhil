@@ -1,0 +1,87 @@
+<resources>
+    <string name="app_name">Khilkhil</string>
+    <string name="egg_pitch">यह अंडा सिर्फ आपकी हँसी से फूटता है!</string>
+    <string name="btn_laugh">हँसें!</string>
+    <string name="btn_listening">सुन रहा है…</string>
+    <string name="phase_measuring_noise">कमरे का शोर मापा जा रहा है (0.5 s)…</string>
+    <string name="phase_laugh_now">माइक में ज़ोर से हँसें! (4 s)</string>
+    <string name="phase_analyzing">आपकी हँसी चेक हो रही है…</string>
+    <string name="noisy_room_tip">कमरे में शोर ज़्यादा है! बेहतर हैचिंग के लिए माइक के पास आएं।</string>
+
+    <string name="not_a_laugh_title">हीही! अंडा गुदगुदाया, पर फूटा नहीं!</string>
+    <string name="not_a_laugh_body">यह अंडा सिर्फ असली हँसी से ही फूटता है। एक बार फिर खुलकर हँसें!</string>
+    <string name="not_a_laugh_quiet">आवाज़ बहुत कम थी! थोड़ा ज़ोर से हँसें।</string>
+    <string name="not_a_laugh_try_again">दोबारा हँसकर देखें!</string>
+
+    <string name="mic_permission_title">हँसी सुनने के लिए माइक की अनुमति चाहिए</string>
+    <string name="mic_permission_body">Khilkhil पूरी तरह आपके फोन पर चलता है—कोई भी ऑडियो बाहर नहीं जाता।</string>
+    <string name="cam_permission_title">QR स्कैन करने के लिए कैमरा चाहिए</string>
+    <string name="cam_permission_body">क्रिएचर मिक्स करने के लिए दोस्त के Khilkhil QR कार्ड की ओर कैमरा करें।</string>
+    <string name="btn_grant_permission">अनुमति दें</string>
+    <string name="btn_open_settings">सेटिंग्स खोलें</string>
+
+    <string name="laugh_type_firecracker">पटाखा</string>
+    <string name="laugh_desc_firecracker">तेज़ और मज़ेदार हँसी के झोंके!</string>
+    <string name="laugh_type_earthquake">भूकंप</string>
+    <string name="laugh_desc_earthquake">बुलंद और गूंजने वाला ठहाका!</string>
+    <string name="laugh_type_birdie">चिड़िया</string>
+    <string name="laugh_desc_birdie">ऊँची, मीठी और खनकती हँसी!</string>
+    <string name="laugh_type_whistle">सीटी</string>
+    <string name="laugh_desc_whistle">हवादार और सुरीली खिलखिलाहट!</string>
+    <string name="laugh_type_secret_giggle">गुप्त मुस्कान</string>
+    <string name="laugh_desc_secret_giggle">धीमी, प्यारी और चुपके वाली हँसी!</string>
+    <string name="laugh_type_rocket">रॉकेट</string>
+    <string name="laugh_desc_rocket">ऊपर चढ़ती हुई रॉकेट जैसी हँसी!</string>
+    <string name="rare_golden_badge">★ रेयर गोल्डन</string>
+
+    <string name="hatched_title">अंडा फूट गया!</string>
+    <string name="name_creature_label">क्रिएचर का नाम रखें</string>
+    <string name="btn_save_zoo">Zoo में सेव करें</string>
+    <string name="btn_replay">फिर सुनें</string>
+    <string name="btn_sing">गाना सुनें</string>
+    <string name="btn_share_video">वीडियो शेयर करें (~8 s)</string>
+    <string name="btn_share_qr_card">QR कार्ड शेयर करें</string>
+    <string name="toggle_real_voice">मेरी असली हँसी के साथ</string>
+    <string name="toggle_song_only">सिर्फ क्रिएचर का गाना</string>
+    <string name="exporting_video">वीडियो बन रहा है…</string>
+    <string name="video_end_card_headline">आपकी हँसी कैसी दिखती है?</string>
+    <string name="qr_card_prompt">अपना क्रिएचर मेरे साथ मिक्स करें</string>
+    <string name="generation_label">पीढ़ी %1$d</string>
+    <string name="family_tree_title">फ़ैमिली ट्री</string>
+    <string name="parents_label">माता-पिता: %1$s + %2$s</string>
+
+    <string name="nav_mix">मिक्स</string>
+    <string name="nav_zoo">Zoo</string>
+    <string name="mix_title">बेबी मिक्सिंग</string>
+    <string name="mix_pick_mine">1. अपना क्रिएचर चुनें</string>
+    <string name="mix_no_creatures">मिक्स करने से पहले कम से कम एक क्रिएचर हैच करें!</string>
+    <string name="mix_my_qr">आपका QR कोड</string>
+    <string name="mix_friend_step">2. दोस्त का क्रिएचर जोड़ें</string>
+    <string name="btn_scan_qr">QR स्कैन करें</string>
+    <string name="btn_import_photo">फ़ोटो चुनें</string>
+    <string name="scan_qr_hint">कैमरे को Khilkhil QR कोड पर रखें</string>
+    <string name="invalid_qr_error">इस इमेज में कोई सही Khilkhil QR कोड नहीं मिला।</string>
+    <string name="baby_hatched_title">नया बेबी क्रिएचर पैदा हुआ!</string>
+    <string name="btn_close">बंद करें</string>
+
+    <string name="zoo_title">आपका Zoo</string>
+    <string name="zoo_empty">अभी कोई क्रिएचर नहीं है! अंडे पर हँसकर पहला क्रिएचर हैच करें।</string>
+    <string name="btn_delete">डिलीट करें</string>
+    <string name="delete_confirm_title">%1$s को डिलीट करें?</string>
+    <string name="delete_confirm_body">इससे क्रिएचर और उसकी सेव की गई हँसी का ऑडियो हट जाएगा।</string>
+    <string name="btn_cancel">रद्द करें</string>
+
+    <string name="about_title">Khilkhil के बारे में</string>
+    <string name="about_privacy">100% ऑफ़लाइन, कोई इंटरनेट परमिशन नहीं, कोई सर्वर या विज्ञापन नहीं।</string>
+    <string name="about_dev">डेवलपर: Nithin Rajput</string>
+    <string name="about_email">ईमेल: nitinindore99@gmail.com</string>
+    <string name="about_github">GitHub: github-nitinindore99</string>
+    <string name="debug_load_wav">Debug: WAV लोड करें</string>
+    <string name="debug_gallery">Debug: 30 गैलरी</string>
+
+    <string name="cd_egg">हिलता हुआ Khilkhil अंडा</string>
+    <string name="cd_creature">%1$s, %2$s</string>
+    <string name="cd_about">Khilkhil के बारे में</string>
+    <string name="cd_back">वापस जाएं</string>
+    <string name="cd_qr_code">%1$s का QR कोड</string>
+</resources>

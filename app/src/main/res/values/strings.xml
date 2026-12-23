@@ -1,3 +1,95 @@
 <resources>
     <string name="app_name">Khilkhil</string>
+    <string name="egg_pitch">This egg only cracks when you laugh!</string>
+    <string name="btn_laugh">Laugh!</string>
+    <string name="btn_listening">Listening…</string>
+    <string name="phase_measuring_noise">Listening to room noise (0.5 s)…</string>
+    <string name="phase_laugh_now">Laugh into the mic! (4 s)</string>
+    <string name="phase_analyzing">Checking your giggle…</string>
+    <string name="noisy_room_tip">Noisy room detected! Move closer to the mic for the best hatch.</string>
+
+    <!-- Egg giggles when not a laugh (NEVER cracks manually!) -->
+    <string name="not_a_laugh_title">Hehe! That egg tickled, not cracked!</string>
+    <string name="not_a_laugh_body">Only a real laugh can crack this egg. Give it another big giggle!</string>
+    <string name="not_a_laugh_quiet">Too quiet! Laugh a little louder.</string>
+    <string name="not_a_laugh_try_again">Try laughing again!</string>
+
+    <!-- Permissions -->
+    <string name="mic_permission_title">Microphone needed to hear your laugh</string>
+    <string name="mic_permission_body">Khilkhil listens 100% on your phone—nothing ever leaves your device.</string>
+    <string name="cam_permission_title">Camera needed to scan QR</string>
+    <string name="cam_permission_body">Point your camera at a friend\'s Khilkhil QR card to mix creatures.</string>
+    <string name="btn_grant_permission">Allow</string>
+    <string name="btn_open_settings">Open Settings</string>
+
+    <!-- Laugh types -->
+    <string name="laugh_type_firecracker">Firecracker</string>
+    <string name="laugh_desc_firecracker">Rapid-fire giggle bursts!</string>
+    <string name="laugh_type_earthquake">Earthquake</string>
+    <string name="laugh_desc_earthquake">Big, loud, booming belly laugh!</string>
+    <string name="laugh_type_birdie">Birdie</string>
+    <string name="laugh_desc_birdie">High, bright, cheerful chirps!</string>
+    <string name="laugh_type_whistle">Whistle</string>
+    <string name="laugh_desc_whistle">Breezy, wheezy, airy laugh!</string>
+    <string name="laugh_type_secret_giggle">Secret Giggle</string>
+    <string name="laugh_desc_secret_giggle">Soft, sneaky, adorable chuckle!</string>
+    <string name="laugh_type_rocket">Rocket</string>
+    <string name="laugh_desc_rocket">Rising pitch blasting to the moon!</string>
+    <string name="rare_golden_badge">★ RARE GOLDEN</string>
+
+    <!-- Hatching / Naming / Detail -->
+    <string name="hatched_title">It hatched!</string>
+    <string name="name_creature_label">Name your creature</string>
+    <string name="btn_save_zoo">Save to Zoo</string>
+    <string name="btn_replay">Replay</string>
+    <string name="btn_sing">Sing</string>
+    <string name="btn_share_video">Share Video (~8 s)</string>
+    <string name="btn_share_qr_card">Share QR Card</string>
+    <string name="toggle_real_voice">Use my real voice</string>
+    <string name="toggle_song_only">Creature song only</string>
+    <string name="exporting_video">Creating video…</string>
+    <string name="video_end_card_headline">What does YOUR laugh look like?</string>
+    <string name="qr_card_prompt">Mix yours with mine</string>
+    <string name="generation_label">Gen %1$d</string>
+    <string name="family_tree_title">Family Tree</string>
+    <string name="parents_label">Parents: %1$s + %2$s</string>
+
+    <!-- Mixing -->
+    <string name="nav_mix">Mix</string>
+    <string name="nav_zoo">Zoo</string>
+    <string name="mix_title">Mix Babies</string>
+    <string name="mix_pick_mine">1. Choose your creature</string>
+    <string name="mix_no_creatures">Hatch your first creature before mixing!</string>
+    <string name="mix_my_qr">Your QR Code</string>
+    <string name="mix_friend_step">2. Add a friend\'s creature</string>
+    <string name="btn_scan_qr">Scan QR</string>
+    <string name="btn_import_photo">Pick Photo</string>
+    <string name="scan_qr_hint">Point camera at a Khilkhil QR code</string>
+    <string name="invalid_qr_error">Could not find a valid Khilkhil QR code in that image.</string>
+    <string name="baby_hatched_title">A new baby hatched!</string>
+    <string name="btn_close">Close</string>
+
+    <!-- Zoo -->
+    <string name="zoo_title">Your Zoo</string>
+    <string name="zoo_empty">No creatures yet! Go laugh at the egg to hatch one.</string>
+    <string name="btn_delete">Delete</string>
+    <string name="delete_confirm_title">Delete %1$s?</string>
+    <string name="delete_confirm_body">This removes the creature and deletes its saved laugh audio.</string>
+    <string name="btn_cancel">Cancel</string>
+
+    <!-- About & Debug -->
+    <string name="about_title">About Khilkhil</string>
+    <string name="about_privacy">100% on-device, offline, no internet permission, no servers, no ads.</string>
+    <string name="about_dev">Developer: Nithin Rajput</string>
+    <string name="about_email">Email: nitinindore99@gmail.com</string>
+    <string name="about_github">GitHub: github-nitinindore99</string>
+    <string name="debug_load_wav">Debug: Load WAV</string>
+    <string name="debug_gallery">Debug: 30 Gallery</string>
+
+    <!-- TalkBack accessibility -->
+    <string name="cd_egg">Wobbling Khilkhil egg</string>
+    <string name="cd_creature">%1$s, %2$s</string>
+    <string name="cd_about">About Khilkhil</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_qr_code">QR code for %1$s</string>
 </resources>
