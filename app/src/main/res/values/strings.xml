@@ -1,95 +1,77 @@
 <resources>
-    <string name="app_name">Khilkhil</string>
-    <string name="egg_pitch">This egg only cracks when you laugh!</string>
-    <string name="btn_laugh">Laugh!</string>
-    <string name="btn_listening">Listening…</string>
-    <string name="phase_measuring_noise">Listening to room noise (0.5 s)…</string>
-    <string name="phase_laugh_now">Laugh into the mic! (4 s)</string>
-    <string name="phase_analyzing">Checking your giggle…</string>
-    <string name="noisy_room_tip">Noisy room detected! Move closer to the mic for the best hatch.</string>
+    <string name="app_name">Bal Ram</string>
+    <string name="app_subtitle">Shri Ram Sakha</string>
 
-    <!-- Egg giggles when not a laugh (NEVER cracks manually!) -->
-    <string name="not_a_laugh_title">Hehe! That egg tickled, not cracked!</string>
-    <string name="not_a_laugh_body">Only a real laugh can crack this egg. Give it another big giggle!</string>
-    <string name="not_a_laugh_quiet">Too quiet! Laugh a little louder.</string>
-    <string name="not_a_laugh_try_again">Try laughing again!</string>
+    <!-- Modes & Navigation -->
+    <string name="mode_voice">Voice Mode</string>
+    <string name="mode_camera">Camera Mode</string>
+    <string name="mode_stories">Hindi Stories</string>
+    <string name="btn_stop_live">End Chat</string>
+    <string name="btn_laugh_with_ram">Laugh!</string>
+    <string name="btn_blessing">Blessing</string>
+    <string name="btn_ask_story">Ask Ramji</string>
+
+    <!-- Status Badges -->
+    <string name="status_ready">Tap Ramji to play or talk!</string>
+    <string name="status_connecting">Connecting to Shri Ram…</string>
+    <string name="status_listening">Listening to you… speak in Hindi or English!</string>
+    <string name="status_speaking">Shri Ram is speaking…</string>
+    <string name="status_camera_live">Camera + Voice live with Shri Ram!</string>
+    <string name="status_offline_fun">Offline Friend Mode • Add Gemini Key in Parent Settings for live AI voice</string>
+
+    <!-- Talking Tom style greetings -->
+    <string name="greet_default">Jai Shri Ram, little friend! Tap me, laugh with me, or let\'s read a Hindi story together!</string>
+    <string name="greet_crown">Sada khush raho, pyaare bachche! Always stay truthful and brave.</string>
+    <string name="greet_giggle">Hehe! Laughing makes the heart shine like the morning sun!</string>
+    <string name="greet_bow">Be kind and courageous—every small step builds a great bridge!</string>
+
+    <!-- Stories -->
+    <string name="stories_title">Hindi Stories</string>
+    <string name="stories_subtitle">Listen to sweet stories of courage, love &amp; kindness</string>
+    <string name="story_page_indicator">Page %1$d of %2$d</string>
+    <string name="story_moral_label">Moral</string>
+    <string name="btn_read_aloud">Read Aloud</string>
+    <string name="btn_pause_reading">Pause</string>
+    <string name="btn_prev_page">Prev</string>
+    <string name="btn_next_page">Next</string>
+    <string name="btn_discuss_with_ram">Talk to Ramji about this story</string>
+
+    <!-- Parent Gate & Settings -->
+    <string name="parent_settings_title">Parent Settings</string>
+    <string name="parent_gate_title">Parents Only</string>
+    <string name="parent_gate_prompt">Solve to continue: %1$d + %2$d = ?</string>
+    <string name="parent_gate_answer_hint">Answer</string>
+    <string name="parent_gate_wrong">Oops! Ask a parent to solve this.</string>
+    <string name="gemini_key_label">Gemini API Key</string>
+    <string name="gemini_key_hint">Paste your Gemini API key (stored only on this phone)</string>
+    <string name="voice_choice_label">Shri Ram Voice</string>
+    <string name="btn_save">Save</string>
+    <string name="btn_clear">Clear</string>
+    <string name="key_saved_toast">Settings saved on device</string>
+    <string name="need_key_title">Add Gemini API Key in Parent Settings</string>
+    <string name="need_key_body">For live Gemini Voice &amp; Camera chat, a parent can add a Gemini API key in Parent Settings. Offline play and Hindi stories already work without a key!</string>
+    <string name="btn_open_parent_settings">Parent Settings</string>
 
     <!-- Permissions -->
-    <string name="mic_permission_title">Microphone needed to hear your laugh</string>
-    <string name="mic_permission_body">Khilkhil listens 100% on your phone—nothing ever leaves your device.</string>
-    <string name="cam_permission_title">Camera needed to scan QR</string>
-    <string name="cam_permission_body">Point your camera at a friend\'s Khilkhil QR card to mix creatures.</string>
-    <string name="btn_grant_permission">Allow</string>
-    <string name="btn_open_settings">Open Settings</string>
-
-    <!-- Laugh types -->
-    <string name="laugh_type_firecracker">Firecracker</string>
-    <string name="laugh_desc_firecracker">Rapid-fire giggle bursts!</string>
-    <string name="laugh_type_earthquake">Earthquake</string>
-    <string name="laugh_desc_earthquake">Big, loud, booming belly laugh!</string>
-    <string name="laugh_type_birdie">Birdie</string>
-    <string name="laugh_desc_birdie">High, bright, cheerful chirps!</string>
-    <string name="laugh_type_whistle">Whistle</string>
-    <string name="laugh_desc_whistle">Breezy, wheezy, airy laugh!</string>
-    <string name="laugh_type_secret_giggle">Secret Giggle</string>
-    <string name="laugh_desc_secret_giggle">Soft, sneaky, adorable chuckle!</string>
-    <string name="laugh_type_rocket">Rocket</string>
-    <string name="laugh_desc_rocket">Rising pitch blasting to the moon!</string>
-    <string name="rare_golden_badge">★ RARE GOLDEN</string>
-
-    <!-- Hatching / Naming / Detail -->
-    <string name="hatched_title">It hatched!</string>
-    <string name="name_creature_label">Name your creature</string>
-    <string name="btn_save_zoo">Save to Zoo</string>
-    <string name="btn_replay">Replay</string>
-    <string name="btn_sing">Sing</string>
-    <string name="btn_share_video">Share Video (~8 s)</string>
-    <string name="btn_share_qr_card">Share QR Card</string>
-    <string name="toggle_real_voice">Use my real voice</string>
-    <string name="toggle_song_only">Creature song only</string>
-    <string name="exporting_video">Creating video…</string>
-    <string name="video_end_card_headline">What does YOUR laugh look like?</string>
-    <string name="qr_card_prompt">Mix yours with mine</string>
-    <string name="generation_label">Gen %1$d</string>
-    <string name="family_tree_title">Family Tree</string>
-    <string name="parents_label">Parents: %1$s + %2$s</string>
-
-    <!-- Mixing -->
-    <string name="nav_mix">Mix</string>
-    <string name="nav_zoo">Zoo</string>
-    <string name="mix_title">Mix Babies</string>
-    <string name="mix_pick_mine">1. Choose your creature</string>
-    <string name="mix_no_creatures">Hatch your first creature before mixing!</string>
-    <string name="mix_my_qr">Your QR Code</string>
-    <string name="mix_friend_step">2. Add a friend\'s creature</string>
-    <string name="btn_scan_qr">Scan QR</string>
-    <string name="btn_import_photo">Pick Photo</string>
-    <string name="scan_qr_hint">Point camera at a Khilkhil QR code</string>
-    <string name="invalid_qr_error">Could not find a valid Khilkhil QR code in that image.</string>
-    <string name="baby_hatched_title">A new baby hatched!</string>
+    <string name="mic_perm_title">Microphone Permission</string>
+    <string name="mic_perm_body">Needed so Shri Ram can hear your voice and laugh with you.</string>
+    <string name="cam_perm_title">Camera &amp; Microphone Permission</string>
+    <string name="cam_perm_body">Needed so Shri Ram can see what you show Him and talk with you.</string>
+    <string name="btn_allow">Allow</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_open_settings">App Settings</string>
     <string name="btn_close">Close</string>
 
-    <!-- Zoo -->
-    <string name="zoo_title">Your Zoo</string>
-    <string name="zoo_empty">No creatures yet! Go laugh at the egg to hatch one.</string>
-    <string name="btn_delete">Delete</string>
-    <string name="delete_confirm_title">Delete %1$s?</string>
-    <string name="delete_confirm_body">This removes the creature and deletes its saved laugh audio.</string>
-    <string name="btn_cancel">Cancel</string>
-
-    <!-- About & Debug -->
-    <string name="about_title">About Khilkhil</string>
-    <string name="about_privacy">100% on-device, offline, no internet permission, no servers, no ads.</string>
+    <!-- About -->
+    <string name="about_title">About Bal Ram</string>
+    <string name="about_desc">An interactive, kid-friendly companion where Bal Ram talks, laughs, sees with you via Gemini Live, and reads inbuilt Hindi stories.</string>
     <string name="about_dev">Developer: Nithin Rajput</string>
     <string name="about_email">Email: nitinindore99@gmail.com</string>
     <string name="about_github">GitHub: github-nitinindore99</string>
-    <string name="debug_load_wav">Debug: Load WAV</string>
-    <string name="debug_gallery">Debug: 30 Gallery</string>
 
-    <!-- TalkBack accessibility -->
-    <string name="cd_egg">Wobbling Khilkhil egg</string>
-    <string name="cd_creature">%1$s, %2$s</string>
-    <string name="cd_about">About Khilkhil</string>
+    <!-- TalkBack Accessibility -->
+    <string name="cd_bal_ram">Animated Bal Ram companion. Tap to interact.</string>
     <string name="cd_back">Back</string>
-    <string name="cd_qr_code">QR code for %1$s</string>
+    <string name="cd_settings">Parent Settings</string>
+    <string name="cd_about">About Bal Ram</string>
 </resources>

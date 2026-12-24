@@ -4,7 +4,6 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
 }
 
 val versionPropsFile = rootProject.file("version.properties")
@@ -21,20 +20,30 @@ val keystoreProps = Properties().apply {
     }
 }
 
+val localPropsFile = rootProject.file("local.properties")
+val localProps = Properties().apply {
+    if (localPropsFile.exists()) {
+        localPropsFile.inputStream().use { load(it) }
+    }
+}
+
+val defaultGeminiApiKey = (localProps.getProperty("GEMINI_API_KEY") ?: "")
+    .replace("\"", "\\\"")
+
 android {
-    namespace = "com.nitinindore99.khilkhil"
+    namespace = "com.nitinindore99.balram"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.nitinindore99.khilkhil"
+        applicationId = "com.nitinindore99.balram"
         minSdk = 26
         targetSdk = 35
-        // Updatable via version.properties or -PversionCode=... / -PversionName=...
         versionCode = (project.findProperty("versionCode")?.toString()?.toIntOrNull())
             ?: versionProps.getProperty("VERSION_CODE", "1").toInt()
         versionName = (project.findProperty("versionName")?.toString())
             ?: versionProps.getProperty("VERSION_NAME", "1.0.0")
 
+        buildConfigField("String", "DEFAULT_GEMINI_API_KEY", "\"$defaultGeminiApiKey\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -76,14 +85,6 @@ android {
         compose = true
         buildConfig = true
     }
-
-    androidResources {
-        noCompress += listOf("tflite")
-    }
-}
-
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
@@ -98,18 +99,14 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
 
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    ksp(libs.androidx.room.compiler)
-
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
 
-    implementation(libs.zxing.core)
-    implementation(libs.litert)
+    implementation(libs.okhttp)
 
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303")
     debugImplementation(libs.androidx.ui.tooling)
 }

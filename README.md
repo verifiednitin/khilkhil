@@ -1,46 +1,32 @@
-# Khilkhil
+# Bal Ram (बाल राम — Shri Ram Sakha)
 
-> *"This egg only cracks when you laugh!"*
+An interactive, kid-friendly Talking-companion Android app built with **Kotlin, Jetpack Compose, Material 3, Android Canvas**, and **Google Gemini Live API**.
 
-An on-device Android game built with Kotlin, Jetpack Compose, and Material 3 where your genuine laugh hatches a unique procedural creature—and two people can mix their creatures into a deterministic baby.
+> *"Interactive Bal Ram talks kindly with kids, laughs together, listens & sees via Gemini Live Voice/Camera Mode, and reads illustrated Hindi stories aloud!"*
 
-## Privacy & Hard Constraints
-- **100% On-Device:** No servers, Firebase, accounts, analytics, or ads.
-- **Zero `INTERNET` Permission:** Explicitly blocked via `tools:node="remove"` in `AndroidManifest.xml`.
-- **Minimal Runtime Permissions:** Only `RECORD_AUDIO` (for laugh capture) and `CAMERA` (for live QR scanning), requested only when needed.
-- **No Manual Crack:** The egg strictly requires a real laugh detected by the bundled YAMNet model (`yamnet.tflite` via LiteRT) and acoustic burst analysis.
+## Key Features
 
-## Features
-- **Launch & Laugh Capture:** Wobbling egg with 0.5 s noise-floor calibration and 4.0 s 16 kHz mono recording; live loudness shaking; noisy room detection.
-- **Acoustic DNA & Renderer:** Deterministic `CreatureRenderer.draw(canvas, dna, timeMs, energy)` shared by both the Compose UI and MP4 export (`medianPitchHz` -> color, `burstsPerSec` -> antennae, `zcr` -> fur/spikes, 16-point contour -> body silhouette, 5% rare golden variant).
-- **Laugh Types:** Firecracker, Earthquake, Birdie, Whistle, Secret Giggle, and Rocket.
-- **Pentatonic Song:** Deterministic `AudioTrack` synthesis following the DNA contour and burst rate.
-- **Baby Mixing:** Show QR (`KK1:` + Base64 + CRC32, < 300 chars), scan via CameraX + ZXing, import via Photo Picker, or share directly from WhatsApp (`ACTION_SEND` `image/*`). `mix(A, B)` is deterministic and order-independent.
-- **Sharing:** 720×1280 ~8 s MP4 (`MediaCodec` + `MediaMuxer`) with real-voice or song-only toggle, plus a still `"Mix yours with mine"` QR card via `FileProvider`.
-- **Zoo (Room):** Replay laugh + song, inspect Family Tree, share, or delete (which also deletes private audio).
-- **Languages:** `en`, `hi`, `es`, `pt-BR`, `id`.
+- **Talking-Companion Stage (`LordRamRenderer`)**: Animated Lord Ram rendered smoothly on `android.graphics.Canvas` with breathing, blinking, golden halo, sparkles, lip-sync animation, and touch zones (Crown blessing, playful Face giggle, Bow wisdom, Heart greeting).
+- **Gemini Live Voice & Camera Modes (`models/gemini-live-1`)**: Real-time bidirectional Hindi/English conversation (`BidiGenerateContent`) and CameraX live vision so Bal Ram can chat, laugh, answer curious questions, and see drawings or toys shown by children.
+- **Inbuilt Illustrated Hindi Stories (`HindiStories` + `StoryNarrator`)**: 6 kid-friendly offline stories (*चंदा मामा और बाल राम*, *नन्ही गिलहरी की सेवा*, *गुरुकुल का मीठा नियम*, *शबरी माँ के मीठे बेर*, *फुलवारी और धनुष का चमत्कार*, *पत्थरों पर लिखा 'राम' नाम*) with animated procedural storybook illustrations and Hindi Text-to-Speech read-aloud.
+- **Parent-Gated API Settings**: Parent math gate protecting optional local `GEMINI_API_KEY` and voice selection (`Fola`, `Kore`, `Puck`, `Aoede`), with full offline play & Hindi storytelling even without a key.
+- **Clean Kid-Focused Experience**: No ads, no analytics, no social sharing/QR bloat, no login wall, and runtime permissions (`RECORD_AUDIO`, `CAMERA`) requested only when entering Voice or Camera Mode.
 
-## Updating Version & Release Signing
-Update `version.properties` (or pass `-PversionCode=... -PversionName=...`):
-```properties
-VERSION_CODE=1
-VERSION_NAME=1.0.0
-```
-To sign a release bundle, create a git-ignored `keystore.properties` in the project root:
-```properties
-storeFile=/path/to/release.jks
-storePassword=...
-keyAlias=...
-keyPassword=...
-```
-Then run:
+## Setup & Build
+
+- **Package / Application ID**: `com.nitinindore99.balram`
+- **Min / Target SDK**: 26 / 35
+- **Optional Build-Time Gemini Key**: Add `GEMINI_API_KEY=...` in git-ignored `local.properties` (or enter it in-app via **Parent Settings**).
+- **Version Management**: Update `VERSION_CODE` and `VERSION_NAME` in `version.properties`.
+
 ```bash
-./gradlew testDebugUnitTest bundleRelease
+./gradlew testDebugUnitTest --no-daemon
+./gradlew assembleDebug --no-daemon
+./gradlew bundleRelease --no-daemon
 ```
 
 ## Developer
-- **Name:** Nithin Rajput
-- **Email:** nitinindore99@gmail.com
-- **GitHub:** github-nitinindore99
-- **Privacy Policy:** [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md)
-- **Play Store Listing:** [docs/PLAY_STORE_LISTING.md](docs/PLAY_STORE_LISTING.md)
+
+- **Name**: Nithin Rajput
+- **Email**: `nitinindore99@gmail.com`
+- **GitHub**: `github-nitinindore99` ([verifiednitin/khilkhil](https://github.com/verifiednitin/khilkhil))

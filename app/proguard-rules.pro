@@ -1,9 +1,6 @@
-# Keep Room database & entity classes
--keep class com.nitinindore99.khilkhil.data.** { *; }
--keep class * extends androidx.room.RoomDatabase
--keep @androidx.room.Entity class *
--dontwarn androidx.room.**
-
-# Keep LiteRT / TensorFlow Lite native methods
--keepclassmembers class org.tensorflow.lite.** { *; }
--dontwarn org.tensorflow.lite.**
+# Keep rules for Bal Ram (OkHttp & Compose)
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
