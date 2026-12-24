@@ -1,77 +1,82 @@
 <resources>
-    <string name="app_name">बाल राम</string>
-    <string name="app_subtitle">श्री राम सखा</string>
+    <string name="app_name">रामजी</string>
+    <string name="app_subtitle">प्यारे दोस्त और कहानी सखा</string>
 
     <!-- Modes & Navigation -->
-    <string name="mode_voice">बात करें</string>
-    <string name="mode_camera">कैमरा मोड</string>
-    <string name="mode_stories">हिंदी कहानियाँ</string>
-    <string name="btn_stop_live">बात समाप्त</string>
-    <string name="btn_laugh_with_ram">हँसिए!</string>
+    <string name="mode_voice">लाइव बात</string>
+    <string name="mode_camera">कैमरा</string>
+    <string name="mode_stories">कहानी सुनाओ</string>
+    <string name="btn_story_library">सब कहानियाँ</string>
+    <string name="btn_stop_live">लाइव रोकें</string>
+    <string name="btn_resume_live">लाइव शुरू</string>
+    <string name="btn_laugh_with_ram">हँसो!</string>
     <string name="btn_blessing">आशीर्वाद</string>
-    <string name="btn_ask_story">राम जी से पूछें</string>
+    <string name="btn_ask_question">नया सवाल</string>
+    <string name="btn_offline_voice">बोलकर बताओ</string>
 
     <!-- Status Badges -->
-    <string name="status_ready">श्री राम से खेलने या बात करने के लिए टैप करें!</string>
-    <string name="status_connecting">श्री राम से जुड़ रहे हैं…</string>
-    <string name="status_listening">सुन रहे हैं… हिंदी या इंग्लिश में बोलें!</string>
-    <string name="status_speaking">श्री राम बोल रहे हैं…</string>
-    <string name="status_camera_live">कैमरा + आवाज़ से श्री राम जुड़े हैं!</string>
-    <string name="status_offline_fun">ऑफ़लाइन सखा मोड • लाइव AI आवाज़ के लिए Parent Settings में Gemini Key जोड़ें</string>
+    <string name="status_ready">बोलो बेटा! 3D रामजी बात करने के लिए तैयार हैं</string>
+    <string name="status_connecting">रामजी से जुड़ रहे हैं…</string>
+    <string name="status_listening">रामजी सुन रहे हैं… आज की हिंदी में बोलो!</string>
+    <string name="status_speaking">रामजी बोल रहे हैं…</string>
+    <string name="status_camera_live">लाइव आवाज़ और फ्रंट कैमरा चालू है!</string>
+    <string name="status_offline_fun">ऑफ़लाइन दोस्त मोड • लाइव AI के लिए Parent Settings में Gemini Key डालें</string>
+    <string name="status_need_perms">लाइव बात करने के लिए माइक व फ्रंट कैमरा चालू करें</string>
 
-    <!-- Talking Tom style greetings -->
-    <string name="greet_default">जय श्री राम प्यारे बच्चे! मुझ पर टैप करो, मेरे साथ हँसो, या चलो एक सुंदर हिंदी कहानी सुनें!</string>
-    <string name="greet_crown">सदा खुश रहो प्यारे बालक! हमेशा सच बोलो और निडर बनो।</string>
-    <string name="greet_giggle">हीही! खुलकर हँसने से मन सूरज की तरह चमक उठता है!</string>
-    <string name="greet_bow">हमेशा दयालु और बहादुर रहो—छोटे-छोटे प्रयास ही बड़ा सेतु बनाते हैं!</string>
+    <!-- Modern Spoken Hindi Greetings -->
+    <string name="greet_default">अरे बेटा, नमस्ते! मैं आपका दोस्त रामजी हूँ — मुझसे बात करो, अपना खिलौना दिखाओ या बोलो “कहानी सुनाओ”!</string>
+    <string name="greet_crown">सदा खुश रहो बेटा! हमेशा सच बोलो, हिम्मत रखो और मुस्कुराते रहो।</string>
+    <string name="greet_giggle">हाहा! हँसने से मज़ा दोगुना हो जाता है ना बेटा? चलो फिर से हँसें!</string>
+    <string name="greet_bow">छोटी-छोटी कोशिश से ही बड़े काम बनते हैं बेटा — शाबाश!</string>
 
     <!-- Stories -->
-    <string name="stories_title">हिंदी कहानियाँ</string>
-    <string name="stories_subtitle">साहस, प्रेम और अच्छे संस्कार की प्यारी कहानियाँ सुनें</string>
-    <string name="story_page_indicator">पेज %1$d / %2$d</string>
-    <string name="story_moral_label">सीख</string>
-    <string name="btn_read_aloud">कहानी सुनें</string>
-    <string name="btn_pause_reading">रोकें</string>
+    <string name="stories_title">बच्चों की कहानियाँ</string>
+    <string name="stories_subtitle">बोलो “कहानी सुनाओ” या कोई भी मज़ेदार कहानी चुनो</string>
+    <string name="story_page_indicator">पन्ना %1$d / %2$d</string>
+    <string name="story_moral_label">आज की सीख</string>
+    <string name="btn_read_aloud">सुनाओ</string>
+    <string name="btn_pause_reading">रोको</string>
     <string name="btn_prev_page">पिछला</string>
     <string name="btn_next_page">अगला</string>
-    <string name="btn_discuss_with_ram">इस कहानी पर राम जी से बात करें</string>
+    <string name="btn_random_story">नई कहानी सुनाओ</string>
+    <string name="btn_discuss_with_ram">रामजी से बात करें</string>
 
     <!-- Parent Gate & Settings -->
     <string name="parent_settings_title">Parent Settings</string>
-    <string name="parent_gate_title">सिर्फ माता-पिता के लिए</string>
+    <string name="parent_gate_title">सिर्फ़ मम्मी-पापा के लिए</string>
     <string name="parent_gate_prompt">आगे बढ़ने के लिए हल करें: %1$d + %2$d = ?</string>
     <string name="parent_gate_answer_hint">उत्तर लिखें</string>
-    <string name="parent_gate_wrong">अरे! इसे मम्मी-पापा से हल करवाएं।</string>
+    <string name="parent_gate_wrong">अरे! इसे मम्मी या पापा से हल करवाओ।</string>
     <string name="gemini_key_label">Gemini API Key</string>
-    <string name="gemini_key_hint">अपनी Gemini API Key डालें (सिर्फ आपके फोन में सुरक्षित रहेगी)</string>
-    <string name="voice_choice_label">श्री राम की आवाज़</string>
+    <string name="gemini_key_hint">अपनी Gemini API Key डालें (सिर्फ़ इसी फोन में सेव होगी)</string>
+    <string name="voice_choice_label">रामजी की आवाज़</string>
     <string name="btn_save">सेव करें</string>
     <string name="btn_clear">हटाएं</string>
-    <string name="key_saved_toast">सेटिंग फोन में सेव हो गई</string>
+    <string name="key_saved_toast">सेटिंग सेव हो गई</string>
     <string name="need_key_title">Parent Settings में Gemini API Key जोड़ें</string>
-    <string name="need_key_body">लाइव Gemini वॉइस और कैमरा चैट के लिए माता-पिता Parent Settings में अपनी Gemini API Key जोड़ सकते हैं। ऑफ़लाइन खेल और हिंदी कहानियाँ बिना Key के भी चलती हैं!</string>
+    <string name="need_key_body">हमेशा लाइव बातचीत और फ्रंट कैमरा AI के लिए मम्मी-पापा Parent Settings में Gemini API Key डाल सकते हैं। ऑफ़लाइन 3D खेल और हिंदी कहानियाँ अभी भी चलती हैं!</string>
     <string name="btn_open_parent_settings">Parent Settings</string>
 
     <!-- Permissions -->
     <string name="mic_perm_title">माइक की अनुमति चाहिए</string>
-    <string name="mic_perm_body">ताकि श्री राम आपकी बात सुन सकें और आपके साथ हँस सकें।</string>
-    <string name="cam_perm_title">कैमरा और माइक की अनुमति चाहिए</string>
-    <string name="cam_perm_body">ताकि आप जो दिखाएं वह श्री राम देख सकें और बात कर सकें।</string>
-    <string name="btn_allow">अनुमति दें</string>
+    <string name="mic_perm_body">ताकि रामजी आपकी बात सुनकर तुरंत जवाब दे सकें।</string>
+    <string name="cam_perm_title">माइक और फ्रंट कैमरा अनुमति</string>
+    <string name="cam_perm_body">ताकि रामजी लाइव आपसे बात कर सकें और आपका खिलौना या मुस्कान देख सकें।</string>
+    <string name="btn_allow">चालू करें</string>
     <string name="btn_cancel">रद्द करें</string>
     <string name="btn_open_settings">ऐप सेटिंग्स</string>
     <string name="btn_close">बंद करें</string>
 
     <!-- About -->
-    <string name="about_title">बाल राम के बारे में</string>
-    <string name="about_desc">बच्चों के लिए प्यार भरा इंटरैक्टिव साथी—जहाँ बाल राम Gemini Live के ज़रिए बात करते हैं, हँसते हैं, कैमरे से देखते हैं और इनबिल्ट हिंदी कहानियाँ सुनाते हैं।</string>
+    <string name="about_title">रामजी के बारे में</string>
+    <string name="about_desc">बच्चों के लिए 3D इंटरैक्टिव साथी—जहाँ रामजी आज के समय की आसान हिंदी में बात करते हैं, प्यारे सवाल पूछते हैं, फ्रंट कैमरे से देखते हैं और बच्चों की कहानियाँ सुनाते हैं।</string>
     <string name="about_dev">डेवलपर: Nithin Rajput</string>
     <string name="about_email">ईमेल: nitinindore99@gmail.com</string>
-    <string name="about_github">GitHub: github-nitinindore99</string>
+    <string name="about_github">GitHub: nitinindore99</string>
 
     <!-- TalkBack Accessibility -->
-    <string name="cd_bal_ram">एनिमेटेड बाल राम। बात करने या खेलने के लिए टैप करें।</string>
+    <string name="cd_bal_ram">इंटरैक्टिव 3D रामजी। घुमाने के लिए स्लाइड करें या बात करने के लिए टैप करें।</string>
     <string name="cd_back">वापस जाएं</string>
     <string name="cd_settings">Parent Settings</string>
-    <string name="cd_about">बाल राम के बारे में</string>
+    <string name="cd_about">रामजी के बारे में</string>
 </resources>

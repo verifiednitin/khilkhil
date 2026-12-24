@@ -4,8 +4,12 @@ import com.nitinindore99.balram.audio.LiveAudioPipeline
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -17,11 +21,12 @@ import okio.ByteString
 import java.util.concurrent.TimeUnit
 
 /**
- * Manages a real-time Gemini Live (models/gemini-live-1) WebSocket session
- * supporting bidirectional 16kHz/24kHz audio, 1 FPS camera JPEG frames, and text prompts.
+ * Manages an always-ready Gemini Live (models/gemini-live-1) WebSocket session
+ * supporting full-duplex 16kHz/24kHz audio, 1 FPS camera JPEG frames, voice app-control
+ * tool calls, idle activity timestamps, and gentle auto-reconnect.
  */
 class GeminiLiveClient(
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
 ) {
     enum class ConnectionState { DISCONNECTED, CONNECTING, LISTENING, SPEAKING, ERROR }
 
@@ -47,35 +52,65 @@ class GeminiLiveClient(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
+    private val _lastActivityAtMs = MutableStateFlow(System.currentTimeMillis())
+    val lastActivityAtMs: StateFlow<Long> = _lastActivityAtMs.asStateFlow()
+
+    private val _toolCallEvents = MutableSharedFlow<GeminiLiveProtocol.ToolCallRequest>(
+        extraBufferCapacity = 16,
+    )
+    val toolCallEvents: SharedFlow<GeminiLiveProtocol.ToolCallRequest> = _toolCallEvents.asSharedFlow()
+
     private var webSocket: WebSocket? = null
     private var captureJob: Job? = null
+    private var reconnectJob: Job? = null
+
     @Volatile
     private var setupReady = false
+
+    @Volatile
+    private var desiredConnected = false
+
+    private var lastApiKey: String = ""
+    private var lastVoiceName: String = GeminiLiveProtocol.DEFAULT_VOICE
+    private var lastExtraContext: String? = null
     private var pendingOpeningPrompt: String? = null
+    private var reconnectAttempts = 0
 
     fun connect(
         apiKey: String,
         voiceName: String,
         extraContext: String? = null,
-        openingPrompt: String? = null
+        openingPrompt: String? = null,
     ) {
-        disconnect()
+        lastApiKey = apiKey.trim()
+        lastVoiceName = voiceName
+        lastExtraContext = extraContext
+        desiredConnected = true
+        reconnectAttempts = 0
+        reconnectJob?.cancel()
+        openSocket(openingPrompt)
+    }
+
+    private fun openSocket(openingPrompt: String?) {
+        closeSocketOnly()
         _errorMessage.value = null
         _userTranscript.value = ""
         _ramTranscript.value = ""
         _state.value = ConnectionState.CONNECTING
+        _lastActivityAtMs.value = System.currentTimeMillis()
         setupReady = false
         pendingOpeningPrompt = openingPrompt
 
         val req = Request.Builder()
-            .url(GeminiLiveProtocol.buildWebSocketUrl(apiKey))
+            .url(GeminiLiveProtocol.buildWebSocketUrl(lastApiKey))
             .build()
 
         webSocket = client.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                reconnectAttempts = 0
                 val setupJson = GeminiLiveProtocol.buildSetupJson(
-                    voiceName = voiceName,
-                    systemInstruction = GeminiLiveProtocol.buildBalRamSystemInstruction(extraContext)
+                    voiceName = lastVoiceName,
+                    systemInstruction = GeminiLiveProtocol.buildRamjiSystemInstruction(lastExtraContext),
                 )
                 webSocket.send(setupJson)
             }
@@ -89,18 +124,40 @@ class GeminiLiveClient(
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                val code = response?.code
+                val isAuthFailure = code == 400 || code == 401 || code == 403
                 _errorMessage.value = t.localizedMessage ?: "Connection failed"
                 _state.value = ConnectionState.ERROR
                 stopAudioAndCapture()
+                if (desiredConnected && !isAuthFailure) {
+                    scheduleReconnect()
+                } else if (isAuthFailure) {
+                    desiredConnected = false
+                }
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                if (_state.value != ConnectionState.ERROR) {
+                stopAudioAndCapture()
+                if (desiredConnected && code != 1000 && code != 1007) {
+                    scheduleReconnect()
+                } else if (_state.value != ConnectionState.ERROR) {
                     _state.value = ConnectionState.DISCONNECTED
                 }
-                stopAudioAndCapture()
             }
         })
+    }
+
+    private fun scheduleReconnect() {
+        if (!desiredConnected || lastApiKey.isBlank()) return
+        if (reconnectAttempts >= 4) return
+        reconnectAttempts += 1
+        reconnectJob?.cancel()
+        reconnectJob = scope.launch {
+            delay(1800L * reconnectAttempts)
+            if (desiredConnected && webSocket == null) {
+                openSocket(openingPrompt = null)
+            }
+        }
     }
 
     private fun handleServerJson(ws: WebSocket, json: String) {
@@ -110,6 +167,7 @@ class GeminiLiveClient(
                 GeminiLiveProtocol.ServerEvent.SetupComplete -> {
                     setupReady = true
                     _state.value = ConnectionState.LISTENING
+                    _lastActivityAtMs.value = System.currentTimeMillis()
                     audioPipeline.startPlayback()
                     startMicCapture(ws)
                     pendingOpeningPrompt?.let { prompt ->
@@ -119,28 +177,45 @@ class GeminiLiveClient(
                 }
                 is GeminiLiveProtocol.ServerEvent.AudioOutput -> {
                     _state.value = ConnectionState.SPEAKING
+                    _lastActivityAtMs.value = System.currentTimeMillis()
                     val rms = audioPipeline.playPcm24k(ev.pcm24k)
                     _voiceEnergy.value = rms
                 }
                 is GeminiLiveProtocol.ServerEvent.InputTranscript -> {
+                    _lastActivityAtMs.value = System.currentTimeMillis()
                     _userTranscript.value = ev.text
                 }
                 is GeminiLiveProtocol.ServerEvent.OutputTranscript -> {
-                    _ramTranscript.value = (_ramTranscript.value + ev.text).trimStart()
+                    _lastActivityAtMs.value = System.currentTimeMillis()
+                    val current = _ramTranscript.value
+                    _ramTranscript.value = if (current.length > 360) ev.text else (current + ev.text).trimStart()
                 }
+                is GeminiLiveProtocol.ServerEvent.ToolCalls -> {
+                    _lastActivityAtMs.value = System.currentTimeMillis()
+                    for (call in ev.calls) {
+                        _toolCallEvents.tryEmit(call)
+                    }
+                }
+                is GeminiLiveProtocol.ServerEvent.ToolCallCancellation -> Unit
                 GeminiLiveProtocol.ServerEvent.Interrupted -> {
                     audioPipeline.flushPlayback()
                     _voiceEnergy.value = 0f
                     _state.value = ConnectionState.LISTENING
+                    _lastActivityAtMs.value = System.currentTimeMillis()
                 }
                 GeminiLiveProtocol.ServerEvent.TurnComplete -> {
                     _voiceEnergy.value = 0f
+                    _lastActivityAtMs.value = System.currentTimeMillis()
                     if (_state.value == ConnectionState.SPEAKING) {
                         _state.value = ConnectionState.LISTENING
                     }
                 }
                 GeminiLiveProtocol.ServerEvent.GoAway -> {
-                    disconnect()
+                    if (desiredConnected) {
+                        scheduleReconnect()
+                    } else {
+                        disconnect()
+                    }
                 }
             }
         }
@@ -149,8 +224,11 @@ class GeminiLiveClient(
     private fun startMicCapture(ws: WebSocket) {
         captureJob?.cancel()
         captureJob = scope.launch(Dispatchers.IO) {
-            audioPipeline.captureMicLoop { pcmBytes, _ ->
+            audioPipeline.captureMicLoop { pcmBytes, micRms ->
                 if (setupReady) {
+                    if (micRms > 0.12f) {
+                        _lastActivityAtMs.value = System.currentTimeMillis()
+                    }
                     ws.send(GeminiLiveProtocol.buildAudioChunkJson(pcmBytes))
                 }
             }
@@ -165,7 +243,13 @@ class GeminiLiveClient(
     fun sendTextPrompt(prompt: String) {
         if (!setupReady) return
         _ramTranscript.value = ""
+        _lastActivityAtMs.value = System.currentTimeMillis()
         webSocket?.send(GeminiLiveProtocol.buildTextTurnJson(prompt))
+    }
+
+    fun sendToolResponse(callId: String, name: String, resultMessage: String) {
+        if (!setupReady) return
+        webSocket?.send(GeminiLiveProtocol.buildToolResponseJson(callId, name, resultMessage))
     }
 
     private fun stopAudioAndCapture() {
@@ -177,14 +261,21 @@ class GeminiLiveClient(
         _voiceEnergy.value = 0f
     }
 
-    fun disconnect() {
+    private fun closeSocketOnly() {
         val ws = webSocket
         webSocket = null
         if (setupReady && ws != null) {
             runCatching { ws.send(GeminiLiveProtocol.buildAudioStreamEndJson()) }
         }
-        runCatching { ws?.close(1000, "Session ended") }
+        runCatching { ws?.close(1000, "Session reset") }
         stopAudioAndCapture()
+    }
+
+    fun disconnect() {
+        desiredConnected = false
+        reconnectJob?.cancel()
+        reconnectJob = null
+        closeSocketOnly()
         if (_state.value != ConnectionState.ERROR) {
             _state.value = ConnectionState.DISCONNECTED
         }

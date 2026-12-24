@@ -1,18 +1,24 @@
 package com.nitinindore99.balram
 
+import com.nitinindore99.balram.audio.OfflineVoiceCommand
+import com.nitinindore99.balram.audio.VoiceCommandRouter
 import com.nitinindore99.balram.gemini.GeminiLiveProtocol
 import com.nitinindore99.balram.gemini.ParentSettingsStore
+import com.nitinindore99.balram.gemini.RamjiQuestionEngine
 import com.nitinindore99.balram.renderer.LordRamRenderer
 import com.nitinindore99.balram.stories.HindiStories
+import com.nitinindore99.balram.stories.StoryNarrator
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Base64
+import kotlin.random.Random
 
 class BalRamUnitTests {
 
@@ -26,33 +32,66 @@ class BalRamUnitTests {
     }
 
     @Test
-    fun `gemini setup payload sets minimal uppercase thinkingLevel audio modality and voice`() {
+    fun `gemini setup payload sets compression tools MINIMAL thinking and Ramji modern Hindi prompt`() {
         val json = JSONObject(GeminiLiveProtocol.buildSetupJson(voiceName = "Fola"))
         val setup = json.getJSONObject("setup")
         assertEquals("models/gemini-live-1", setup.getString("model"))
+        assertTrue(setup.getJSONObject("contextWindowCompression").has("slidingWindow"))
+
+        val tools = setup.getJSONArray("tools")
+        assertTrue(tools.length() >= 1)
+        val decls = tools.getJSONObject(0).getJSONArray("functionDeclarations")
+        val toolNames = (0 until decls.length()).map { decls.getJSONObject(it).getString("name") }
+        assertTrue(toolNames.contains("play_random_story"))
+        assertTrue(toolNames.contains("set_camera_mode"))
+        assertTrue(toolNames.contains("ask_random_question"))
 
         val genCfg = setup.getJSONObject("generationConfig")
-        val modalities = genCfg.getJSONArray("responseModalities")
-        assertEquals("AUDIO", modalities.getString(0))
-
-        val voice = genCfg
-            .getJSONObject("speechConfig")
-            .getJSONObject("voiceConfig")
-            .getJSONObject("prebuiltVoiceConfig")
-            .getString("voiceName")
-        assertEquals("Fola", voice)
-
-        val thinkingLevel = genCfg
-            .getJSONObject("thinkingConfig")
-            .getString("thinkingLevel")
-        assertEquals("MINIMAL", thinkingLevel)
+        assertEquals("AUDIO", genCfg.getJSONArray("responseModalities").getString(0))
+        assertEquals("MINIMAL", genCfg.getJSONObject("thinkingConfig").getString("thinkingLevel"))
 
         val sysText = setup
             .getJSONObject("systemInstruction")
             .getJSONArray("parts")
             .getJSONObject(0)
             .getString("text")
-        assertTrue(sysText.contains("Bal Ram"))
+        assertTrue(sysText.contains("Ramji"))
+        assertTrue(sysText.contains("आज के समय की हिंदी"))
+    }
+
+    @Test
+    fun `toolCall parsing and toolResponse serialization follow BidiGenerateContent contract`() {
+        val msg = """
+            {
+              "toolCall": {
+                "functionCalls": [
+                  {
+                    "id": "call_99",
+                    "name": "set_camera_mode",
+                    "args": { "enabled": true }
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        val events = GeminiLiveProtocol.parseServerMessage(msg)
+        val toolEv = events.filterIsInstance<GeminiLiveProtocol.ServerEvent.ToolCalls>().firstOrNull()
+        assertNotNull(toolEv)
+        assertEquals(1, toolEv!!.calls.size)
+        assertEquals("call_99", toolEv.calls[0].id)
+        assertEquals("set_camera_mode", toolEv.calls[0].name)
+        assertEquals("true", toolEv.calls[0].args["enabled"])
+
+        val respJson = JSONObject(
+            GeminiLiveProtocol.buildToolResponseJson("call_99", "set_camera_mode", "ok"),
+        )
+        val fr = respJson
+            .getJSONObject("toolResponse")
+            .getJSONArray("functionResponses")
+            .getJSONObject(0)
+        assertEquals("call_99", fr.getString("id"))
+        assertEquals("set_camera_mode", fr.getString("name"))
+        assertEquals("ok", fr.getJSONObject("response").getString("result"))
     }
 
     @Test
@@ -69,8 +108,8 @@ class BalRamUnitTests {
         assertEquals("image/jpeg", videoBlob.getString("mimeType"))
         assertArrayEquals(jpeg, Base64.getDecoder().decode(videoBlob.getString("data")))
 
-        val textJson = JSONObject(GeminiLiveProtocol.buildTextTurnJson("Kahani sunao"))
-        assertEquals("Kahani sunao", textJson.getJSONObject("realtimeInput").getString("text"))
+        val textJson = JSONObject(GeminiLiveProtocol.buildTextTurnJson("कहानी सुनाओ"))
+        assertEquals("कहानी सुनाओ", textJson.getJSONObject("realtimeInput").getString("text"))
     }
 
     @Test
@@ -84,8 +123,8 @@ class BalRamUnitTests {
               "serverContent": {
                 "interrupted": true,
                 "turnComplete": true,
-                "inputTranscription": { "text": "Namaste Ram ji" },
-                "outputTranscription": { "text": "Jai Shri Ram!" },
+                "inputTranscription": { "text": "नमस्ते रामजी" },
+                "outputTranscription": { "text": "अरे बेटा, जय श्री राम!" },
                 "modelTurn": {
                   "parts": [
                     {
@@ -104,24 +143,41 @@ class BalRamUnitTests {
         assertTrue(events.any { it is GeminiLiveProtocol.ServerEvent.Interrupted })
         assertTrue(events.any { it is GeminiLiveProtocol.ServerEvent.TurnComplete })
         assertTrue(events.any {
-            it is GeminiLiveProtocol.ServerEvent.InputTranscript && it.text == "Namaste Ram ji"
+            it is GeminiLiveProtocol.ServerEvent.InputTranscript && it.text == "नमस्ते रामजी"
         })
         assertTrue(events.any {
-            it is GeminiLiveProtocol.ServerEvent.OutputTranscript && it.text == "Jai Shri Ram!"
+            it is GeminiLiveProtocol.ServerEvent.OutputTranscript && it.text == "अरे बेटा, जय श्री राम!"
         })
         val audioEv = events.filterIsInstance<GeminiLiveProtocol.ServerEvent.AudioOutput>().firstOrNull()
         assertNotNull(audioEv)
         assertArrayEquals(byteArrayOf(10, 20, 30, 40), audioEv!!.pcm24k)
-
         assertTrue(GeminiLiveProtocol.parseServerMessage("not json").isEmpty())
     }
 
     @Test
-    fun `hindi stories catalog has six complete child-friendly stories`() {
+    fun `question engine contains all eleven everyday Hindi kid questions`() {
+        val allQ = RamjiQuestionEngine.questions
+        assertEquals(11, allQ.size)
+        val joined = allQ.joinToString(" | ") { it.hindiText }
+        assertTrue(joined.contains("नाम क्या है"))
+        assertTrue(joined.contains("खाना खाया"))
+        assertTrue(joined.contains("Mom"))
+        assertTrue(joined.contains("पढ़ाई"))
+        assertTrue(joined.contains("खिलौना"))
+        assertTrue(joined.contains("बर्थडे"))
+        assertTrue(joined.contains("मोजे"))
+        assertTrue(joined.contains("संडे"))
+        assertTrue(joined.contains("1-2-3"))
+
+        val excludeAllExceptLast = allQ.dropLast(1).map { it.id }.toSet()
+        assertEquals(allQ.last().id, RamjiQuestionEngine.pickRandom(excludeAllExceptLast, Random(1)).id)
+    }
+
+    @Test
+    fun `hindi stories catalog has eight kid stories and random picker avoids repeats`() {
         val stories = HindiStories.all
-        assertEquals(6, stories.size)
-        val ids = stories.map { it.id }.toSet()
-        assertEquals(stories.size, ids.size)
+        assertEquals(8, stories.size)
+        assertEquals(stories.size, stories.map { it.id }.toSet().size)
 
         for (story in stories) {
             assertTrue(story.titleHindi.isNotBlank())
@@ -133,8 +189,37 @@ class BalRamUnitTests {
             }
         }
 
-        assertNotNull(HindiStories.findById("chanda_mama"))
+        val picked = HindiStories.pickRandom(excludeId = "chanda_mama", random = Random(42))
+        assertNotEquals("chanda_mama", picked.id)
+        assertNotNull(HindiStories.findById("khilona_123"))
         assertNull(HindiStories.findById("missing_story"))
+    }
+
+    @Test
+    fun `offline voice router classifies Hindi commands and narrator splits clauses`() {
+        assertEquals(
+            OfflineVoiceCommand.PLAY_RANDOM_STORY,
+            VoiceCommandRouter.classifyOfflineHindiCommand("रामजी कहानी सुनाओ"),
+        )
+        assertEquals(
+            OfflineVoiceCommand.OPEN_STORIES,
+            VoiceCommandRouter.classifyOfflineHindiCommand("सभी कहानियाँ दिखाओ"),
+        )
+        assertEquals(
+            OfflineVoiceCommand.LAUGH,
+            VoiceCommandRouter.classifyOfflineHindiCommand("जोर से हँसो"),
+        )
+        assertEquals(
+            OfflineVoiceCommand.ENABLE_CAMERA,
+            VoiceCommandRouter.classifyOfflineHindiCommand("मेरा खिलौना देखो कैमरा चालू करो"),
+        )
+        assertEquals(
+            OfflineVoiceCommand.ASK_QUESTION,
+            VoiceCommandRouter.classifyOfflineHindiCommand("कोई नया सवाल पूछो"),
+        )
+
+        val clauses = StoryNarrator.splitExpressiveClauses("अरे बेटा! चलो कहानी सुनें। मज़ा आएगा?")
+        assertEquals(3, clauses.size)
     }
 
     @Test

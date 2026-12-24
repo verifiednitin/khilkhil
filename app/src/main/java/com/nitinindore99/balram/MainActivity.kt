@@ -12,19 +12,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,15 +39,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.QuestionAnswer
 import androidx.compose.material.icons.rounded.SentimentVerySatisfied
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +64,9 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,20 +78,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -96,10 +103,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nitinindore99.balram.audio.LiveAudioPipeline
+import com.nitinindore99.balram.audio.OfflineSpeechListener
+import com.nitinindore99.balram.audio.OfflineVoiceCommand
+import com.nitinindore99.balram.audio.VoiceCommandRouter
 import com.nitinindore99.balram.gemini.GeminiLiveClient
+import com.nitinindore99.balram.gemini.KidQuestion
 import com.nitinindore99.balram.gemini.ParentSettingsStore
+import com.nitinindore99.balram.gemini.RamjiQuestionEngine
 import com.nitinindore99.balram.renderer.LordRamRenderer
+import com.nitinindore99.balram.renderer.Ram3dStageView
+import com.nitinindore99.balram.stories.HindiStories
 import com.nitinindore99.balram.stories.HindiStory
+import com.nitinindore99.balram.stories.StoryArtCanvas
 import com.nitinindore99.balram.stories.StoryNarrator
 import com.nitinindore99.balram.ui.CameraPreviewBox
 import com.nitinindore99.balram.ui.ParentSettingsDialog
@@ -109,9 +124,8 @@ import kotlinx.coroutines.launch
 
 private enum class ActiveScreen { HOME, STORIES }
 private enum class LiveMode { NONE, VOICE, CAMERA }
-private enum class PendingPermissionTarget { NONE, VOICE, CAMERA }
 
-private val BalRamColorScheme = lightColorScheme(
+private val RamjiColorScheme = lightColorScheme(
     primary = Color(0xFFD97706),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFFDF9B),
@@ -129,15 +143,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme(colorScheme = BalRamColorScheme) {
-                BalRamApp(activity = this)
+            MaterialTheme(colorScheme = RamjiColorScheme) {
+                RamjiApp(activity = this)
             }
         }
     }
 }
 
 @Composable
-private fun BalRamApp(activity: ComponentActivity) {
+private fun RamjiApp(activity: ComponentActivity) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -145,30 +159,57 @@ private fun BalRamApp(activity: ComponentActivity) {
     val settingsStore = remember { ParentSettingsStore(context) }
     val narrator = remember { StoryNarrator(context) }
     val geminiClient = remember { GeminiLiveClient(scope) }
+    val offlineSpeech = remember { OfflineSpeechListener(context) }
 
     var activeScreen by remember { mutableStateOf(ActiveScreen.HOME) }
     var liveMode by remember { mutableStateOf(LiveMode.NONE) }
-    var hasApiKey by remember { mutableStateOf(settingsStore.hasCustomOrBuildKey()) }
 
+    // Main screen defaults to always-on live voice + front camera whenever permitted & key configured
+    var autoLiveEnabled by remember { mutableStateOf(true) }
+    var frontCameraActive by remember { mutableStateOf(true) }
+    var resumeTick by remember { mutableIntStateOf(0) }
+
+    var hasApiKey by remember { mutableStateOf(settingsStore.hasCustomOrBuildKey()) }
     var showParentSettings by remember { mutableStateOf(false) }
     var showNeedKeyDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
 
-    var pendingPermissionTarget by remember { mutableStateOf(PendingPermissionTarget.NONE) }
-    var showRationaleDialogFor by remember { mutableStateOf(PendingPermissionTarget.NONE) }
+    var micGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    var camGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    var showPermissionDialog by remember { mutableStateOf(false) }
     var permissionPermanentlyDenied by remember { mutableStateOf(false) }
 
-    var pendingStoryContext by remember { mutableStateOf<String?>(null) }
-    var pendingStoryOpening by remember { mutableStateOf<String?>(null) }
+    var storyStartId by remember { mutableStateOf<String?>(null) }
+    var storyAutoPlay by remember { mutableStateOf(false) }
+    var lastRandomStoryId by remember { mutableStateOf<String?>(null) }
+
+    // Live story overlay on Home Screen so Gemini AI can narrate directly in rich natural voice
+    var liveOverlayStory by remember { mutableStateOf<HindiStory?>(null) }
+    var liveOverlayPage by remember { mutableIntStateOf(0) }
+
+    var askedQuestionIds by remember { mutableStateOf(setOf<String>()) }
+    var currentQuestion by remember { mutableStateOf<KidQuestion?>(null) }
 
     val liveState by geminiClient.state.collectAsState()
     val liveEnergy by geminiClient.voiceEnergy.collectAsState()
     val userTranscript by geminiClient.userTranscript.collectAsState()
     val ramTranscript by geminiClient.ramTranscript.collectAsState()
     val liveError by geminiClient.errorMessage.collectAsState()
+    val lastActivityAtMs by geminiClient.lastActivityAtMs.collectAsState()
 
     val ttsSpeaking by narrator.isSpeaking.collectAsState()
     val ttsEnergy by narrator.cadenceEnergy.collectAsState()
+    val offlineListening by offlineSpeech.isListening.collectAsState()
 
     val defaultGreeting = stringResource(R.string.greet_default)
     val crownGreeting = stringResource(R.string.greet_crown)
@@ -176,149 +217,15 @@ private fun BalRamApp(activity: ComponentActivity) {
     val bowGreeting = stringResource(R.string.greet_bow)
 
     var localSpeechBubble by remember { mutableStateOf(defaultGreeting) }
-    var offlineMood by remember { mutableStateOf<LordRamRenderer.Mood?>(null) }
+    var transientMood by remember { mutableStateOf<LordRamRenderer.Mood?>(null) }
     var offlineChimeEnergy by remember { mutableFloatStateOf(0f) }
     var reactionNonce by remember { mutableIntStateOf(0) }
 
-    // 60 FPS frame ticker driving Bal Ram breathing, blinking, sparkles, and lip-sync
-    var frameTimeMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            withFrameMillis { ms -> frameTimeMs = ms }
-        }
-    }
-
-    // Auto-clear transient touch mood reactions back to gentle idle smile
     LaunchedEffect(reactionNonce) {
         if (reactionNonce > 0) {
-            delay(2600L)
-            offlineMood = null
+            delay(2800L)
+            transientMood = null
             offlineChimeEnergy = 0f
-        }
-    }
-
-    // Clean up Gemini Live & TTS resources when app backgrounds or activity destroys
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                geminiClient.disconnect()
-                liveMode = LiveMode.NONE
-                narrator.stop()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            geminiClient.disconnect()
-            narrator.release()
-        }
-    }
-
-    fun startLiveSession(targetMode: LiveMode) {
-        val key = settingsStore.getGeminiApiKey()
-        if (key.isBlank()) {
-            pendingStoryContext = null
-            pendingStoryOpening = null
-            showNeedKeyDialog = true
-            return
-        }
-        narrator.stop()
-        offlineMood = null
-        liveMode = targetMode
-        val contextStr = pendingStoryContext
-        val opening = pendingStoryOpening ?: if (targetMode == LiveMode.CAMERA) {
-            "Namaste pyare bachche! Camera chalu hai—dikhao aaj aap Ram ji ko kya dikhana chahte ho!"
-        } else {
-            "Jai Shri Ram pyare dost! Bolo, aaj hum kaun si baat karein ya kaun si kahani sunein?"
-        }
-        pendingStoryContext = null
-        pendingStoryOpening = null
-        geminiClient.connect(
-            apiKey = key,
-            voiceName = settingsStore.getSelectedVoice(),
-            extraContext = contextStr,
-            openingPrompt = opening,
-        )
-    }
-
-    fun stopLiveSession() {
-        geminiClient.disconnect()
-        liveMode = LiveMode.NONE
-    }
-
-    val singleMicLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) {
-            permissionPermanentlyDenied = false
-            startLiveSession(LiveMode.VOICE)
-        } else {
-            permissionPermanentlyDenied = !ActivityCompat.shouldShowRequestPermissionRationale(
-                activity,
-                Manifest.permission.RECORD_AUDIO,
-            )
-            pendingPermissionTarget = PendingPermissionTarget.VOICE
-            showRationaleDialogFor = PendingPermissionTarget.VOICE
-        }
-    }
-
-    val camAndMicLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) { result ->
-        val micOk = result[Manifest.permission.RECORD_AUDIO] == true ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-        val camOk = result[Manifest.permission.CAMERA] == true ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-            PackageManager.PERMISSION_GRANTED
-        if (micOk && camOk) {
-            permissionPermanentlyDenied = false
-            startLiveSession(LiveMode.CAMERA)
-        } else {
-            val permanentlyBlocked = (!micOk && !ActivityCompat.shouldShowRequestPermissionRationale(
-                activity,
-                Manifest.permission.RECORD_AUDIO,
-            )) || (!camOk && !ActivityCompat.shouldShowRequestPermissionRationale(
-                activity,
-                Manifest.permission.CAMERA,
-            ))
-            permissionPermanentlyDenied = permanentlyBlocked
-            pendingPermissionTarget = PendingPermissionTarget.CAMERA
-            showRationaleDialogFor = PendingPermissionTarget.CAMERA
-        }
-    }
-
-    fun requestVoiceMode() {
-        val micGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO,
-        ) == PackageManager.PERMISSION_GRANTED
-
-        if (micGranted) {
-            startLiveSession(LiveMode.VOICE)
-        } else {
-            permissionPermanentlyDenied = false
-            pendingPermissionTarget = PendingPermissionTarget.VOICE
-            showRationaleDialogFor = PendingPermissionTarget.VOICE
-        }
-    }
-
-    fun requestCameraMode() {
-        val micGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO,
-        ) == PackageManager.PERMISSION_GRANTED
-        val camGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.CAMERA,
-        ) == PackageManager.PERMISSION_GRANTED
-
-        if (micGranted && camGranted) {
-            startLiveSession(LiveMode.CAMERA)
-        } else {
-            permissionPermanentlyDenied = false
-            pendingPermissionTarget = PendingPermissionTarget.CAMERA
-            showRationaleDialogFor = PendingPermissionTarget.CAMERA
         }
     }
 
@@ -328,8 +235,7 @@ private fun BalRamApp(activity: ComponentActivity) {
         playChime: Boolean = false,
         speakLine: Boolean = true,
     ) {
-        if (liveMode != LiveMode.NONE) return
-        offlineMood = mood
+        transientMood = mood
         localSpeechBubble = message
         reactionNonce += 1
         if (playChime) {
@@ -339,9 +245,337 @@ private fun BalRamApp(activity: ComponentActivity) {
                 offlineChimeEnergy = 0f
             }
         }
-        if (speakLine) {
+        if (speakLine && liveMode == LiveMode.NONE) {
             narrator.speak(message)
         }
+    }
+
+    fun askNextPlayfulQuestion() {
+        val nextQ = RamjiQuestionEngine.pickRandom(excludeIds = askedQuestionIds)
+        val updatedSet = (askedQuestionIds + nextQ.id).let { set ->
+            if (set.size >= RamjiQuestionEngine.questions.size) setOf(nextQ.id) else set
+        }
+        askedQuestionIds = updatedSet
+        currentQuestion = nextQ
+
+        if (nextQ.wantsCameraLook && camGranted) {
+            frontCameraActive = true
+        }
+
+        if (liveMode != LiveMode.NONE &&
+            (liveState == GeminiLiveClient.ConnectionState.LISTENING ||
+                liveState == GeminiLiveClient.ConnectionState.SPEAKING)
+        ) {
+            geminiClient.sendTextPrompt(nextQ.geminiInstructionPrompt)
+        } else {
+            triggerLocalPlay(
+                mood = LordRamRenderer.Mood.SPEAKING,
+                message = nextQ.hindiText,
+                playChime = true,
+                speakLine = true,
+            )
+        }
+    }
+
+    fun startRandomKidStory(topicHint: String? = null) {
+        val story = HindiStories.pickRandom(excludeId = lastRandomStoryId)
+        lastRandomStoryId = story.id
+        currentQuestion = null
+
+        if (liveMode != LiveMode.NONE &&
+            (liveState == GeminiLiveClient.ConnectionState.LISTENING ||
+                liveState == GeminiLiveClient.ConnectionState.SPEAKING)
+        ) {
+            liveOverlayStory = story
+            liveOverlayPage = 0
+            val storyBody = story.pages.joinToString(" ") { it.hindiText }
+            val prompt = buildString {
+                append("अब बच्चों के लिए आज की प्यारी हिंदी में ये मज़ेदार कहानी सुनाओ: '${story.titleHindi}'. ")
+                if (!topicHint.isNullOrBlank()) {
+                    append("बच्चे की पसंद: $topicHint. ")
+                }
+                append("बिल्कुल जीवंत, मज़ेदार और प्यार भरी आवाज़ में सुनाओ और अंत में सीख बताओ: ${story.moralHindi}. ")
+                append("कहानी: $storyBody")
+            }
+            geminiClient.sendTextPrompt(prompt)
+        } else {
+            geminiClient.disconnect()
+            liveMode = LiveMode.NONE
+            storyStartId = story.id
+            storyAutoPlay = true
+            activeScreen = ActiveScreen.STORIES
+        }
+    }
+
+    fun startOrRefreshLiveSession(customOpeningPrompt: String? = null) {
+        val key = settingsStore.getGeminiApiKey()
+        if (key.isBlank() || !micGranted) return
+        narrator.stop()
+        offlineSpeech.stopListening()
+        transientMood = null
+
+        val targetMode = if (camGranted && frontCameraActive) LiveMode.CAMERA else LiveMode.VOICE
+        liveMode = targetMode
+
+        val starterQ = RamjiQuestionEngine.pickRandom(excludeIds = askedQuestionIds)
+        askedQuestionIds = askedQuestionIds + starterQ.id
+        currentQuestion = starterQ
+
+        val opening = customOpeningPrompt ?: if (targetMode == LiveMode.CAMERA) {
+            "आज के समय की प्यारी हिंदी में बच्चे से कहो: 'अरे वाह बेटा, नमस्ते! मैं आपका दोस्त रामजी हूँ — आप कैमरे में बहुत प्यारे लग रहे हो! ${starterQ.hindiText}' फिर बच्चे का जवाब ध्यान से सुनो।"
+        } else {
+            "आज के समय की प्यारी हिंदी में बच्चे से कहो: 'अरे बेटा, नमस्ते! मैं आपका दोस्त रामजी हूँ! ${starterQ.hindiText}' फिर बच्चे का जवाब सुनो।"
+        }
+        geminiClient.connect(
+            apiKey = key,
+            voiceName = settingsStore.getSelectedVoice(),
+            openingPrompt = opening,
+        )
+    }
+
+    fun pauseLiveSession() {
+        autoLiveEnabled = false
+        geminiClient.disconnect()
+        liveMode = LiveMode.NONE
+    }
+
+    val camAndMicLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        micGranted = result[Manifest.permission.RECORD_AUDIO] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        camGranted = result[Manifest.permission.CAMERA] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+
+        if (micGranted) {
+            permissionPermanentlyDenied = false
+            autoLiveEnabled = true
+            frontCameraActive = camGranted
+            if (settingsStore.hasCustomOrBuildKey()) {
+                startOrRefreshLiveSession()
+            } else {
+                showNeedKeyDialog = true
+            }
+        } else {
+            permissionPermanentlyDenied = !ActivityCompat.shouldShowRequestPermissionRationale(
+                activity,
+                Manifest.permission.RECORD_AUDIO,
+            )
+            showPermissionDialog = true
+        }
+    }
+
+    // Handle Android lifecycle: always pause HW on STOP, auto-resume Main Screen Live on RESUME
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    micGranted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECORD_AUDIO,
+                    ) == PackageManager.PERMISSION_GRANTED
+                    camGranted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.CAMERA,
+                    ) == PackageManager.PERMISSION_GRANTED
+                    hasApiKey = settingsStore.hasCustomOrBuildKey()
+                    resumeTick += 1
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    geminiClient.disconnect()
+                    liveMode = LiveMode.NONE
+                    narrator.stop()
+                    offlineSpeech.stopListening()
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            geminiClient.disconnect()
+            narrator.release()
+            offlineSpeech.stopListening()
+        }
+    }
+
+    // Automatic always-on Live Voice + Front Camera + Gemini whenever on Main Screen
+    LaunchedEffect(
+        activeScreen,
+        autoLiveEnabled,
+        showParentSettings,
+        hasApiKey,
+        micGranted,
+        camGranted,
+        resumeTick,
+    ) {
+        if (activeScreen == ActiveScreen.HOME &&
+            autoLiveEnabled &&
+            !showParentSettings &&
+            hasApiKey &&
+            micGranted
+        ) {
+            if (liveState == GeminiLiveClient.ConnectionState.DISCONNECTED) {
+                startOrRefreshLiveSession()
+            } else {
+                liveMode = if (camGranted && frontCameraActive) LiveMode.CAMERA else LiveMode.VOICE
+            }
+        } else if (activeScreen != ActiveScreen.HOME || showParentSettings) {
+            geminiClient.disconnect()
+            liveMode = LiveMode.NONE
+        }
+    }
+
+    // Synchronize front camera toggle seamlessly during live chat
+    LaunchedEffect(frontCameraActive, camGranted, liveMode) {
+        if (liveMode != LiveMode.NONE) {
+            liveMode = if (camGranted && frontCameraActive) LiveMode.CAMERA else LiveMode.VOICE
+        }
+    }
+
+    // Handle Gemini Live voice-driven tool calls for controlling app sections & features
+    LaunchedEffect(geminiClient) {
+        geminiClient.toolCallEvents.collect { call ->
+            when (call.name) {
+                "play_random_story" -> {
+                    val topic = call.args["topic"]
+                    startRandomKidStory(topic)
+                    geminiClient.sendToolResponse(call.id, call.name, "Opened random kids story on screen.")
+                }
+                "next_story_page" -> {
+                    val st = liveOverlayStory
+                    if (st != null && liveOverlayPage < st.pages.lastIndex) {
+                        liveOverlayPage += 1
+                    }
+                    geminiClient.sendToolResponse(call.id, call.name, "Moved story page forward.")
+                }
+                "close_story" -> {
+                    liveOverlayStory = null
+                    geminiClient.sendToolResponse(call.id, call.name, "Closed story view.")
+                }
+                "set_camera_mode" -> {
+                    val enabled = call.args["enabled"] != "false"
+                    if (enabled && !camGranted) {
+                        showPermissionDialog = true
+                        geminiClient.sendToolResponse(call.id, call.name, "Asking user for camera permission.")
+                    } else {
+                        frontCameraActive = enabled
+                        geminiClient.sendToolResponse(call.id, call.name, "Camera enabled=$enabled")
+                    }
+                }
+                "ask_random_question" -> {
+                    askNextPlayfulQuestion()
+                    geminiClient.sendToolResponse(call.id, call.name, "Prompted random kids question.")
+                }
+                "trigger_reaction" -> {
+                    val kind = call.args["kind"] ?: "laugh"
+                    val mood = when (kind.lowercase()) {
+                        "blessing" -> LordRamRenderer.Mood.BLESSING
+                        "smile" -> LordRamRenderer.Mood.IDLE
+                        else -> LordRamRenderer.Mood.LAUGHING
+                    }
+                    transientMood = mood
+                    reactionNonce += 1
+                    if (mood == LordRamRenderer.Mood.LAUGHING || mood == LordRamRenderer.Mood.BLESSING) {
+                        scope.launch {
+                            offlineChimeEnergy = 0.65f
+                            LiveAudioPipeline().playJoyfulChime()
+                            offlineChimeEnergy = 0f
+                        }
+                    }
+                    geminiClient.sendToolResponse(call.id, call.name, "Played 3D $kind animation.")
+                }
+                "open_parent_settings" -> {
+                    geminiClient.sendToolResponse(call.id, call.name, "Opened Parent Settings.")
+                    geminiClient.disconnect()
+                    liveMode = LiveMode.NONE
+                    showParentSettings = true
+                }
+                "pause_live_chat" -> {
+                    geminiClient.sendToolResponse(call.id, call.name, "Pausing live session.")
+                    pauseLiveSession()
+                }
+                else -> {
+                    geminiClient.sendToolResponse(call.id, call.name, "Done.")
+                }
+            }
+        }
+    }
+
+    // Proactive Random Question timer when child & Ramji are quiet on Main Screen
+    LaunchedEffect(activeScreen, liveState, lastActivityAtMs, liveOverlayStory, showParentSettings) {
+        if (activeScreen == ActiveScreen.HOME &&
+            liveMode != LiveMode.NONE &&
+            liveState == GeminiLiveClient.ConnectionState.LISTENING &&
+            liveOverlayStory == null &&
+            !showParentSettings
+        ) {
+            delay(16_000L)
+            val quietForMs = System.currentTimeMillis() - geminiClient.lastActivityAtMs.value
+            if (quietForMs >= 15_000L &&
+                liveMode != LiveMode.NONE &&
+                geminiClient.state.value == GeminiLiveClient.ConnectionState.LISTENING &&
+                liveOverlayStory == null
+            ) {
+                askNextPlayfulQuestion()
+            }
+        }
+    }
+
+    fun startOfflineVoiceCommand() {
+        if (!micGranted) {
+            showPermissionDialog = true
+            return
+        }
+        narrator.stop()
+        offlineSpeech.startListening(
+            onResultText = { spoken ->
+                when (VoiceCommandRouter.classifyOfflineHindiCommand(spoken)) {
+                    OfflineVoiceCommand.PLAY_RANDOM_STORY -> startRandomKidStory()
+                    OfflineVoiceCommand.LAUGH -> triggerLocalPlay(
+                        mood = LordRamRenderer.Mood.LAUGHING,
+                        message = "हाहाहा! $giggleGreeting",
+                        playChime = true,
+                    )
+                    OfflineVoiceCommand.BLESSING -> triggerLocalPlay(
+                        mood = LordRamRenderer.Mood.BLESSING,
+                        message = crownGreeting,
+                        playChime = true,
+                    )
+                    OfflineVoiceCommand.ASK_QUESTION -> askNextPlayfulQuestion()
+                    OfflineVoiceCommand.ENABLE_CAMERA -> {
+                        autoLiveEnabled = true
+                        frontCameraActive = true
+                        if (!camGranted) {
+                            showPermissionDialog = true
+                        } else if (!hasApiKey) {
+                            showNeedKeyDialog = true
+                        } else {
+                            startOrRefreshLiveSession()
+                        }
+                    }
+                    OfflineVoiceCommand.OPEN_STORIES -> {
+                        storyStartId = null
+                        storyAutoPlay = false
+                        activeScreen = ActiveScreen.STORIES
+                    }
+                    OfflineVoiceCommand.OPEN_SETTINGS -> showParentSettings = true
+                    OfflineVoiceCommand.UNKNOWN_CHAT -> triggerLocalPlay(
+                        mood = LordRamRenderer.Mood.SPEAKING,
+                        message = "अरे वाह बेटा! आपने कहा: “$spoken” — बहुत बढ़िया! अब बताओ, कहानी सुननी है या और खेलना है?",
+                        playChime = true,
+                    )
+                }
+            },
+            onErrorMsg = {
+                triggerLocalPlay(
+                    mood = LordRamRenderer.Mood.LISTENING,
+                    message = "अरे बेटा, फिर से प्यार से बोलो ना! बोलो “कहानी सुनाओ” या “नया सवाल”!",
+                )
+            },
+        )
     }
 
     Surface(
@@ -355,30 +589,28 @@ private fun BalRamApp(activity: ComponentActivity) {
             ActiveScreen.STORIES -> {
                 StoriesScreen(
                     narrator = narrator,
-                    onBack = { activeScreen = ActiveScreen.HOME },
-                    onTalkAboutStory = { story: HindiStory ->
+                    initialStoryId = storyStartId,
+                    autoPlayOnOpen = storyAutoPlay,
+                    onBack = {
+                        storyStartId = null
+                        storyAutoPlay = false
                         activeScreen = ActiveScreen.HOME
-                        val storyCtx =
-                            "The child just listened to the Hindi story '${story.titleHindi}' (${story.subtitleHindi}). Moral: ${story.moralHindi}. Talk warmly with them about this story in simple Hindi!"
-                        val opening =
-                            "वाह! अभी हमने '${story.titleHindi}' कहानी पढ़ी। बताओ बच्चों, तुम्हें इस कहानी में सबसे अच्छा क्या लगा?"
-                        val micGranted = ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.RECORD_AUDIO,
-                        ) == PackageManager.PERMISSION_GRANTED
-
-                        if (settingsStore.getGeminiApiKey().isNotBlank() && micGranted) {
-                            pendingStoryContext = storyCtx
-                            pendingStoryOpening = opening
-                            startLiveSession(LiveMode.VOICE)
+                        resumeTick += 1
+                    },
+                    onTalkAboutStory = { story ->
+                        storyStartId = null
+                        storyAutoPlay = false
+                        activeScreen = ActiveScreen.HOME
+                        if (hasApiKey && micGranted) {
+                            autoLiveEnabled = true
+                            startOrRefreshLiveSession(
+                                customOpeningPrompt = "हमने अभी '${story.titleHindi}' कहानी पढ़ी (${story.moralHindi})। आज के समय की प्यारी हिंदी में बच्चे से पूछो कि उन्हें कहानी में क्या सबसे मज़ेदार लगा!",
+                            )
                         } else {
-                            pendingStoryContext = storyCtx
-                            pendingStoryOpening = opening
                             triggerLocalPlay(
                                 mood = LordRamRenderer.Mood.BLESSING,
-                                message = "${story.titleHindi} की प्यारी सीख: ${story.moralHindi}",
+                                message = "वाह! '${story.titleHindi}' मज़ेदार थी ना बेटा? सीख: ${story.moralHindi}",
                                 playChime = true,
-                                speakLine = true,
                             )
                         }
                     },
@@ -387,13 +619,15 @@ private fun BalRamApp(activity: ComponentActivity) {
 
             ActiveScreen.HOME -> {
                 val effectiveMood = when {
+                    transientMood != null -> transientMood!!
                     liveMode != LiveMode.NONE -> when (liveState) {
                         GeminiLiveClient.ConnectionState.LISTENING -> LordRamRenderer.Mood.LISTENING
                         GeminiLiveClient.ConnectionState.SPEAKING -> LordRamRenderer.Mood.SPEAKING
-                        else -> offlineMood ?: LordRamRenderer.Mood.IDLE
+                        else -> LordRamRenderer.Mood.IDLE
                     }
+                    offlineListening -> LordRamRenderer.Mood.LISTENING
                     ttsSpeaking -> LordRamRenderer.Mood.SPEAKING
-                    else -> offlineMood ?: LordRamRenderer.Mood.IDLE
+                    else -> LordRamRenderer.Mood.IDLE
                 }
 
                 val effectiveEnergy = when {
@@ -407,34 +641,78 @@ private fun BalRamApp(activity: ComponentActivity) {
                     liveState = liveState,
                     liveError = liveError,
                     hasApiKey = hasApiKey,
+                    micGranted = micGranted,
+                    camGranted = camGranted,
+                    frontCameraActive = frontCameraActive,
+                    offlineListening = offlineListening,
                     userTranscript = userTranscript,
                     ramTranscript = ramTranscript,
                     localSpeechBubble = localSpeechBubble,
-                    frameTimeMs = frameTimeMs,
+                    currentQuestion = currentQuestion,
+                    liveOverlayStory = liveOverlayStory,
+                    liveOverlayPage = liveOverlayPage,
                     effectiveMood = effectiveMood,
                     effectiveEnergy = effectiveEnergy,
-                    onOpenParentSettings = { showParentSettings = true },
+                    onRequestPermissions = {
+                        camAndMicLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.RECORD_AUDIO,
+                                Manifest.permission.CAMERA,
+                            ),
+                        )
+                    },
+                    onOpenParentSettings = {
+                        geminiClient.disconnect()
+                        liveMode = LiveMode.NONE
+                        showParentSettings = true
+                    },
                     onOpenAbout = { showAboutDialog = true },
-                    onOpenStories = {
-                        stopLiveSession()
+                    onToggleCameraPreview = {
+                        if (!camGranted) {
+                            showPermissionDialog = true
+                        } else {
+                            frontCameraActive = !frontCameraActive
+                        }
+                    },
+                    onResumeLive = {
+                        if (!micGranted) {
+                            showPermissionDialog = true
+                        } else if (!hasApiKey) {
+                            showNeedKeyDialog = true
+                        } else {
+                            autoLiveEnabled = true
+                            startOrRefreshLiveSession()
+                        }
+                    },
+                    onPauseLive = { pauseLiveSession() },
+                    onRandomStory = { startRandomKidStory() },
+                    onOpenAllStories = {
+                        geminiClient.disconnect()
+                        liveMode = LiveMode.NONE
                         narrator.stop()
+                        storyStartId = null
+                        storyAutoPlay = false
                         activeScreen = ActiveScreen.STORIES
                     },
-                    onVoiceMode = { requestVoiceMode() },
-                    onCameraMode = { requestCameraMode() },
-                    onStopLive = { stopLiveSession() },
+                    onOverlayPageChange = { newIdx ->
+                        val st = liveOverlayStory
+                        if (st != null) {
+                            liveOverlayPage = newIdx.coerceIn(0, st.pages.lastIndex)
+                        }
+                    },
+                    onOverlayClose = { liveOverlayStory = null },
                     onCameraFrame = { jpeg -> geminiClient.sendCameraFrame(jpeg) },
                     onTapZone = { zone ->
                         if (liveMode != LiveMode.NONE) {
                             val prompt = when (zone) {
                                 LordRamRenderer.TouchZone.CROWN ->
-                                    "The child playfully tapped your golden crown! Giggle warmly and give a sweet one-line blessing in Hindi."
+                                    "बच्चे ने प्यार से आपके 3D मुकुट पर टैप किया! आज की प्यारी हिंदी में मुस्कुराकर छोटा सा आशीर्वाद दो।"
                                 LordRamRenderer.TouchZone.FACE ->
-                                    "The child gently tickled your cheeks! Laugh cheerfully with them in Hindi."
+                                    "बच्चे ने आपके गाल पर प्यारी गुदगुदी की! जोर से खिलखिलाकर हँसो और कोई मज़ेदार बात बोलो।"
                                 LordRamRenderer.TouchZone.BOW_HAND ->
-                                    "The child tapped your bow! Share a quick, encouraging line about being gentle and brave."
+                                    "बच्चे ने आपके धनुष पर टैप किया! हिम्मत और अच्छा दोस्त बनने की एक प्यारी बात कहो।"
                                 LordRamRenderer.TouchZone.HEART ->
-                                    "The child tapped your heart! Express warm friendship and ask how their day is going."
+                                    "बच्चे ने आपको हाय किया! पूछो आज उन्होंने क्या मज़े किए!"
                             }
                             geminiClient.sendTextPrompt(prompt)
                         } else {
@@ -463,7 +741,7 @@ private fun BalRamApp(activity: ComponentActivity) {
                     onQuickLaugh = {
                         if (liveMode != LiveMode.NONE) {
                             geminiClient.sendTextPrompt(
-                                "Laugh joyfully together with the child and share a cute one-line riddle or cheerful rhyme in Hindi!",
+                                "बच्चे के साथ खूब खिलखिलाकर हँसो और आज की हिंदी में कोई छोटा मज़ेदार चुटकुला या पहेली सुनाओ!",
                             )
                         } else {
                             triggerLocalPlay(
@@ -476,7 +754,7 @@ private fun BalRamApp(activity: ComponentActivity) {
                     onQuickBlessing = {
                         if (liveMode != LiveMode.NONE) {
                             geminiClient.sendTextPrompt(
-                                "Give a warm, encouraging Bal Ram blessing to help the child be kind, happy, and curious today.",
+                                "बच्चे को बहुत प्यारा आशीर्वाद दो ताकि वो खुश, बहादुर और स्मार्ट बने!",
                             )
                         } else {
                             triggerLocalPlay(
@@ -486,27 +764,31 @@ private fun BalRamApp(activity: ComponentActivity) {
                             )
                         }
                     },
-                    onQuickAskStory = {
+                    onQuickAskQuestion = { askNextPlayfulQuestion() },
+                    onQuickReplyTap = { reply ->
                         if (liveMode != LiveMode.NONE) {
-                            geminiClient.sendTextPrompt(
-                                "Tell a super short, magical 3-sentence interactive mini story in simple Hindi and ask what I think!",
-                            )
+                            geminiClient.sendTextPrompt("बच्चे ने जवाब दिया: '$reply'. प्यार से तारीफ़ करके आगे बात करो!")
                         } else {
-                            stopLiveSession()
-                            narrator.stop()
-                            activeScreen = ActiveScreen.STORIES
+                            triggerLocalPlay(
+                                mood = LordRamRenderer.Mood.LAUGHING,
+                                message = "अरे वाह बेटा! “$reply” सुनकर बहुत अच्छा लगा! शाबाश!",
+                                playChime = true,
+                            )
                         }
                     },
+                    onOfflineVoiceCommand = { startOfflineVoiceCommand() },
                 )
             }
         }
     }
 
-    // Parent Gate + Settings Dialog
     if (showParentSettings) {
         ParentSettingsDialog(
             store = settingsStore,
-            onDismiss = { showParentSettings = false },
+            onDismiss = {
+                showParentSettings = false
+                resumeTick += 1
+            },
             onSaved = { msg ->
                 hasApiKey = settingsStore.hasCustomOrBuildKey()
                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -514,7 +796,6 @@ private fun BalRamApp(activity: ComponentActivity) {
         )
     }
 
-    // Prompt parents when Voice/Camera Live needs a Gemini API Key
     if (showNeedKeyDialog) {
         AlertDialog(
             onDismissRequest = { showNeedKeyDialog = false },
@@ -553,50 +834,41 @@ private fun BalRamApp(activity: ComponentActivity) {
         )
     }
 
-    // Runtime Permission Rationale / App Settings Dialog (RECORD_AUDIO / CAMERA)
-    if (showRationaleDialogFor != PendingPermissionTarget.NONE) {
-        val isCamera = showRationaleDialogFor == PendingPermissionTarget.CAMERA
+    if (showPermissionDialog) {
         AlertDialog(
-            onDismissRequest = { showRationaleDialogFor = PendingPermissionTarget.NONE },
+            onDismissRequest = { showPermissionDialog = false },
             containerColor = Color(0xFFFFF8EC),
             shape = RoundedCornerShape(24.dp),
             title = {
                 Text(
-                    text = stringResource(
-                        if (isCamera) R.string.cam_perm_title else R.string.mic_perm_title,
-                    ),
+                    text = stringResource(R.string.cam_perm_title),
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF4A2105),
                 )
             },
             text = {
                 Text(
-                    text = stringResource(
-                        if (isCamera) R.string.cam_perm_body else R.string.mic_perm_body,
-                    ),
+                    text = stringResource(R.string.cam_perm_body),
                     color = Color(0xFF5D3A1A),
                 )
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        val target = showRationaleDialogFor
-                        showRationaleDialogFor = PendingPermissionTarget.NONE
+                        showPermissionDialog = false
                         if (permissionPermanentlyDenied) {
                             val intent = Intent(
                                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                 Uri.fromParts("package", context.packageName, null),
                             )
                             context.startActivity(intent)
-                        } else if (target == PendingPermissionTarget.CAMERA) {
+                        } else {
                             camAndMicLauncher.launch(
                                 arrayOf(
                                     Manifest.permission.RECORD_AUDIO,
                                     Manifest.permission.CAMERA,
                                 ),
                             )
-                        } else {
-                            singleMicLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
@@ -609,14 +881,13 @@ private fun BalRamApp(activity: ComponentActivity) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRationaleDialogFor = PendingPermissionTarget.NONE }) {
+                TextButton(onClick = { showPermissionDialog = false }) {
                     Text(stringResource(R.string.btn_cancel))
                 }
             },
         )
     }
 
-    // About Dialog with Developer Details (Nithin Rajput) & Build Version
     if (showAboutDialog) {
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
@@ -667,6 +938,7 @@ private fun BalRamApp(activity: ComponentActivity) {
                             )
                             Text(
                                 text = stringResource(R.string.about_github),
+                                fontWeight = FontWeight.Medium,
                                 color = Color(0xFF6B3A10),
                                 fontSize = 13.sp,
                             )
@@ -691,33 +963,47 @@ private fun BalRamApp(activity: ComponentActivity) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HomeStageScreen(
     liveMode: LiveMode,
     liveState: GeminiLiveClient.ConnectionState,
     liveError: String?,
     hasApiKey: Boolean,
+    micGranted: Boolean,
+    camGranted: Boolean,
+    frontCameraActive: Boolean,
+    offlineListening: Boolean,
     userTranscript: String,
     ramTranscript: String,
     localSpeechBubble: String,
-    frameTimeMs: Long,
+    currentQuestion: KidQuestion?,
+    liveOverlayStory: HindiStory?,
+    liveOverlayPage: Int,
     effectiveMood: LordRamRenderer.Mood,
     effectiveEnergy: Float,
+    onRequestPermissions: () -> Unit,
     onOpenParentSettings: () -> Unit,
     onOpenAbout: () -> Unit,
-    onOpenStories: () -> Unit,
-    onVoiceMode: () -> Unit,
-    onCameraMode: () -> Unit,
-    onStopLive: () -> Unit,
+    onToggleCameraPreview: () -> Unit,
+    onResumeLive: () -> Unit,
+    onPauseLive: () -> Unit,
+    onRandomStory: () -> Unit,
+    onOpenAllStories: () -> Unit,
+    onOverlayPageChange: (Int) -> Unit,
+    onOverlayClose: () -> Unit,
     onCameraFrame: (ByteArray) -> Unit,
     onTapZone: (LordRamRenderer.TouchZone) -> Unit,
     onQuickLaugh: () -> Unit,
     onQuickBlessing: () -> Unit,
-    onQuickAskStory: () -> Unit,
+    onQuickAskQuestion: () -> Unit,
+    onQuickReplyTap: (String) -> Unit,
+    onOfflineVoiceCommand: () -> Unit,
 ) {
-    val balRamCd = stringResource(R.string.cd_bal_ram)
+    val ramjiCd = stringResource(R.string.cd_bal_ram)
 
     val statusText = when {
+        !micGranted -> stringResource(R.string.status_need_perms)
         liveMode != LiveMode.NONE -> when (liveState) {
             GeminiLiveClient.ConnectionState.CONNECTING -> stringResource(R.string.status_connecting)
             GeminiLiveClient.ConnectionState.LISTENING -> if (liveMode == LiveMode.CAMERA) {
@@ -729,6 +1015,7 @@ private fun HomeStageScreen(
             GeminiLiveClient.ConnectionState.ERROR -> liveError ?: stringResource(R.string.status_ready)
             GeminiLiveClient.ConnectionState.DISCONNECTED -> stringResource(R.string.status_ready)
         }
+        offlineListening -> "बोलो बेटा, मैं सुन रहा हूँ…"
         hasApiKey -> stringResource(R.string.status_ready)
         else -> stringResource(R.string.status_offline_fun)
     }
@@ -736,7 +1023,7 @@ private fun HomeStageScreen(
     val statusChipBg = when {
         liveState == GeminiLiveClient.ConnectionState.ERROR -> Color(0xFFFFD6D6)
         liveState == GeminiLiveClient.ConnectionState.SPEAKING -> Color(0xFFFFD97D)
-        liveState == GeminiLiveClient.ConnectionState.LISTENING -> Color(0xFFD9F9D9)
+        liveMode != LiveMode.NONE || offlineListening -> Color(0xFFD9F9D9)
         else -> Color(0xFFFFEECC)
     }
 
@@ -755,7 +1042,7 @@ private fun HomeStageScreen(
             .padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Royal Top Bar
+        // Royal Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -789,10 +1076,35 @@ private fun HomeStageScreen(
                     color = Color(0xFF8A4B16),
                 )
             }
+
+            // Camera quick toggle when Live is active
+            if (liveMode != LiveMode.NONE) {
+                IconButton(
+                    onClick = onToggleCameraPreview,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(
+                            if (frontCameraActive && camGranted) Color(0xFFFFD54F) else Color(0xFFFFFDF7),
+                            CircleShape,
+                        ),
+                ) {
+                    Icon(
+                        imageVector = if (frontCameraActive && camGranted) {
+                            Icons.Rounded.Videocam
+                        } else {
+                            Icons.Rounded.VideocamOff
+                        },
+                        contentDescription = stringResource(R.string.mode_camera),
+                        tint = Color(0xFF5D2906),
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+
             IconButton(
                 onClick = onOpenParentSettings,
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .background(Color(0xFFFFFDF7), CircleShape),
             ) {
                 Icon(
@@ -801,11 +1113,11 @@ private fun HomeStageScreen(
                     tint = Color(0xFF6B3A10),
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             IconButton(
                 onClick = onOpenAbout,
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .background(Color(0xFFFFFDF7), CircleShape),
             ) {
                 Icon(
@@ -818,7 +1130,7 @@ private fun HomeStageScreen(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Status Pill
+        // Live Status Pill
         Surface(
             shape = RoundedCornerShape(50),
             color = statusChipBg,
@@ -838,82 +1150,173 @@ private fun HomeStageScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Talking-Tom-style Speech Bubble
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFDF7)),
-            border = BorderStroke(1.5.dp, Color(0xFFE8C374)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        ) {
-            Column(
+        // Live Story Card Overlay when Gemini Live narrates a random kids story!
+        if (liveOverlayStory != null) {
+            val page = liveOverlayStory.pages[liveOverlayPage.coerceIn(0, liveOverlayStory.pages.lastIndex)]
+            Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(bottom = 8.dp),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFDF7)),
+                border = BorderStroke(1.5.dp, Color(0xFFE4AE42)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
             ) {
-                if (liveMode != LiveMode.NONE && userTranscript.isNotBlank()) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StoryArtCanvas(
+                            scene = page.scene,
+                            topColor = page.bgTopColor,
+                            bottomColor = page.bgBottomColor,
+                            accentColor = page.accentColor,
+                            modifier = Modifier
+                                .size(68.dp)
+                                .clip(RoundedCornerShape(14.dp)),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = liveOverlayStory.titleHindi,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF4A2105),
+                                fontSize = 15.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = page.hindiText,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                color = Color(0xFF5D3A1A),
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(onClick = onOverlayClose, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.btn_close),
+                                tint = Color(0xFF7D481B),
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(
+                            onClick = { onOverlayPageChange(liveOverlayPage - 1) },
+                            enabled = liveOverlayPage > 0,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, modifier = Modifier.size(16.dp))
+                        }
+                        Text(
+                            text = stringResource(R.string.story_page_indicator, liveOverlayPage + 1, liveOverlayStory.pages.size),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF6B3A10),
+                        )
+                        OutlinedButton(
+                            onClick = { onOverlayPageChange(liveOverlayPage + 1) },
+                            enabled = liveOverlayPage < liveOverlayStory.pages.lastIndex,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, modifier = Modifier.size(16.dp))
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        FilledTonalButton(
+                            onClick = onRandomStory,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFFFFE09A)),
+                        ) {
+                            Icon(Icons.Rounded.Casino, null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(stringResource(R.string.btn_random_story), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        } else {
+            // Speech Bubble + Offline Suggested Replies for Interactive Questions
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFDF7)),
+                border = BorderStroke(1.5.dp, Color(0xFFE8C374)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (liveMode != LiveMode.NONE && userTranscript.isNotBlank()) {
+                        Text(
+                            text = "आप: $userTranscript",
+                            fontSize = 12.sp,
+                            color = Color(0xFF9A5B22),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    val bubbleMessage = when {
+                        liveMode != LiveMode.NONE && ramTranscript.isNotBlank() -> ramTranscript
+                        liveMode != LiveMode.NONE -> statusText
+                        else -> localSpeechBubble
+                    }
                     Text(
-                        text = "आप: $userTranscript",
-                        fontSize = 12.sp,
-                        color = Color(0xFF9A5B22),
-                        maxLines = 2,
+                        text = bubbleMessage,
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF3E200B),
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
+
+                    if (currentQuestion != null && liveMode == LiveMode.NONE && currentQuestion.quickRepliesHindi.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            currentQuestion.quickRepliesHindi.forEach { reply ->
+                                SuggestionChip(
+                                    onClick = { onQuickReplyTap(reply) },
+                                    label = { Text(reply, fontSize = 11.sp) },
+                                    colors = SuggestionChipDefaults.suggestionChipColors(
+                                        containerColor = Color(0xFFFFF1CC),
+                                        labelColor = Color(0xFF5D2906),
+                                    ),
+                                )
+                            }
+                        }
+                    }
                 }
-                val bubbleMessage = when {
-                    liveMode != LiveMode.NONE && ramTranscript.isNotBlank() -> ramTranscript
-                    liveMode != LiveMode.NONE -> statusText
-                    else -> localSpeechBubble
-                }
-                Text(
-                    text = bubbleMessage,
-                    fontSize = 15.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF3E200B),
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
 
-        // Main Interactive Bal Ram Stage + Floating PiP Camera Preview
+        // Main Interactive 3D Ramji Stage + Floating Front Camera PiP + 1-tap Permission Banner
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(
+            Ram3dStageView(
+                mood = effectiveMood,
+                voiceEnergy = effectiveEnergy,
+                onTapZone = onTapZone,
                 modifier = Modifier
                     .fillMaxSize()
-                    .semantics { contentDescription = balRamCd }
-                    .pointerInput(liveMode) {
-                        detectTapGestures { offset ->
-                            val zone = LordRamRenderer.hitTestZone(
-                                x = offset.x,
-                                y = offset.y,
-                                width = size.width.toFloat(),
-                                height = size.height.toFloat(),
-                            )
-                            onTapZone(zone)
-                        }
-                    },
-            ) {
-                LordRamRenderer.draw(
-                    canvas = drawContext.canvas.nativeCanvas,
-                    width = size.width,
-                    height = size.height,
-                    timeMs = frameTimeMs,
-                    voiceEnergy = effectiveEnergy,
-                    mood = effectiveMood,
-                )
-            }
+                    .semantics { contentDescription = ramjiCd },
+            )
 
-            // Floating PiP Camera Preview when Camera Mode is active
+            // Front Camera Floating PiP (Always Active in Live Camera Mode on Main Screen)
             androidx.compose.animation.AnimatedVisibility(
-                visible = liveMode == LiveMode.CAMERA,
+                visible = liveMode == LiveMode.CAMERA && camGranted,
                 enter = fadeIn() + scaleIn(),
                 exit = fadeOut() + scaleOut(),
                 modifier = Modifier
@@ -921,20 +1324,55 @@ private fun HomeStageScreen(
                     .padding(top = 8.dp, end = 4.dp),
             ) {
                 Card(
-                    modifier = Modifier.size(width = 110.dp, height = 148.dp),
+                    modifier = Modifier.size(width = 104.dp, height = 138.dp),
                     shape = RoundedCornerShape(18.dp),
                     border = BorderStroke(2.5.dp, Color(0xFFFFC107)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
                 ) {
                     CameraPreviewBox(
                         onFrameJpeg = onCameraFrame,
+                        initialLensFacing = CameraSelector.LENS_FACING_FRONT,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
+
+            // Friendly one-tap prompt on first launch when Mic / Camera permission is needed
+            if (!micGranted) {
+                Card(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFDF9B).copy(alpha = 0.96f)),
+                    border = BorderStroke(1.5.dp, Color(0xFFD97706)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "रामजी से लाइव बोलने और दिखने के लिए अनुमति दें",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF4A2105),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = onRequestPermissions,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
+                        ) {
+                            Text(stringResource(R.string.btn_allow), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
         }
 
-        // Playful Talking-Tom Quick Reaction Chips
+        // Playful Talking-Ram Quick Reaction Chips
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -952,97 +1390,64 @@ private fun HomeStageScreen(
                 modifier = Modifier.weight(1f),
             )
             QuickReactionPill(
-                label = stringResource(R.string.btn_ask_story),
-                icon = Icons.Rounded.AutoAwesome,
-                onClick = onQuickAskStory,
+                label = stringResource(R.string.btn_ask_question),
+                icon = Icons.Rounded.QuestionAnswer,
+                onClick = onQuickAskQuestion,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-        // Primary Mode Dock (Voice / Camera / Stories — or Live End Chat Controls)
-        if (liveMode == LiveMode.NONE) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+        // Primary Kid-Friendly Controls Dock ("Kahani Sunao" Random + All Stories + Live/Voice)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PrimaryModeCard(
+                title = stringResource(R.string.mode_stories),
+                icon = Icons.Rounded.Casino,
+                bgColor = Color(0xFFD97706),
+                contentColor = Color.White,
+                onClick = onRandomStory,
+                modifier = Modifier.weight(1.15f),
+            )
+            PrimaryModeCard(
+                title = stringResource(R.string.btn_story_library),
+                icon = Icons.AutoMirrored.Rounded.MenuBook,
+                bgColor = Color(0xFFFFFDF7),
+                contentColor = Color(0xFF5D2906),
+                borderColor = Color(0xFFE1AA44),
+                onClick = onOpenAllStories,
+                modifier = Modifier.weight(1f),
+            )
+
+            if (liveMode != LiveMode.NONE) {
                 PrimaryModeCard(
-                    title = stringResource(R.string.mode_voice),
-                    icon = Icons.Rounded.Mic,
-                    bgColor = Color(0xFFD97706),
+                    title = stringResource(R.string.btn_stop_live),
+                    icon = Icons.Rounded.Stop,
+                    bgColor = Color(0xFFC62828),
                     contentColor = Color.White,
-                    onClick = onVoiceMode,
-                    modifier = Modifier.weight(1f),
+                    onClick = onPauseLive,
+                    modifier = Modifier.weight(0.95f),
                 )
+            } else {
                 PrimaryModeCard(
-                    title = stringResource(R.string.mode_camera),
-                    icon = Icons.Rounded.Videocam,
+                    title = if (hasApiKey && micGranted) {
+                        stringResource(R.string.btn_resume_live)
+                    } else {
+                        stringResource(R.string.btn_offline_voice)
+                    },
+                    icon = if (offlineListening) Icons.Rounded.MicOff else Icons.Rounded.Mic,
                     bgColor = Color(0xFFB45309),
                     contentColor = Color.White,
-                    onClick = onCameraMode,
+                    onClick = {
+                        if (hasApiKey) onResumeLive() else onOfflineVoiceCommand()
+                    },
                     modifier = Modifier.weight(1f),
                 )
-                PrimaryModeCard(
-                    title = stringResource(R.string.mode_stories),
-                    icon = Icons.AutoMirrored.Rounded.MenuBook,
-                    bgColor = Color(0xFFFFFDF7),
-                    contentColor = Color(0xFF5D2906),
-                    borderColor = Color(0xFFE1AA44),
-                    onClick = onOpenStories,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Button(
-                    onClick = onStopLive,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(54.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFC62828),
-                        contentColor = Color.White,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Stop,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.btn_stop_live),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-
-                if (liveMode == LiveMode.VOICE) {
-                    FilledTonalButton(
-                        onClick = onCameraMode,
-                        modifier = Modifier.height(54.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = Color(0xFFFFE09A),
-                            contentColor = Color(0xFF4A2105),
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Videocam,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
             }
         }
     }
@@ -1095,7 +1500,7 @@ private fun PrimaryModeCard(
 ) {
     Card(
         modifier = modifier
-            .height(68.dp)
+            .height(66.dp)
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
@@ -1114,13 +1519,13 @@ private fun PrimaryModeCard(
                 imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(23.dp),
             )
             Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = title,
                 color = contentColor,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

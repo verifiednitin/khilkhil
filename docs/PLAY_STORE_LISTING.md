@@ -1,40 +1,40 @@
-# Google Play Store Listing — Bal Ram (बाल राम)
+# Google Play Store Listing — Ramji (रामजी)
 
 ---
 
 ## English Listing
 
-**App Name:** Bal Ram — Shri Ram Sakha  
+**App Name:** Ramji — 3D Sakha & Hindi Stories  
 **Short Description (<= 80 chars):**  
-Talk, laugh & listen to Hindi stories with animated Bal Ram! Voice & Camera AI.
+Talk to 3D Ramji in Hindi, ask questions, show toys on camera & hear stories!
 
 **Full Description:**  
-Meet **Bal Ram (Shri Ram Sakha)** — an interactive, joyful companion crafted especially for kids and families!
+Meet **Ramji (रामजी)** — an interactive, 3D voice and story companion crafted for kids!
 
-**What makes kids smile:**
-- **Playful Animated Bal Ram:** Tap Bal Ram's crown for a golden blessing, tickle His cheeks for a cheerful giggle, tap His bow for gentle wisdom, or simply talk together!
-- **Inbuilt Illustrated Hindi Stories (100% Offline):** Listen to 6 heartwarming, age-friendly Hindi stories (*Chanda Mama aur Bal Ram*, *Nanhi Gilahari ki Seva*, *Gurukul ka Meetha Niyam*, *Shabari Maa ke Meethe Ber*, *Phulwari aur Dhanush*, and *Ram Setu*) with charming storybook scenes and soothing Hindi read-aloud narration.
-- **Gemini Live Voice Mode:** Ask curious questions or chat naturally in simple Hindi or English — Bal Ram listens, responds kindly, and laughs right along!
-- **Gemini Live Camera Mode:** Show your drawings, toys, or smiling face through Camera Mode so Bal Ram can play along in real time.
-- **Parent-Friendly Design:** No ads, no analytics, no social feeds, and a parent math gate protecting Gemini API key & voice preferences. Offline play and Hindi stories work right out of the box!
+**What kids love:**
+- **Real-Time 3D Ramji:** Rotate 3D Ramji on His lotus throne, tap His crown, tickle Him to giggle, or chat face-to-face!
+- **Always-On Live Voice & Front Camera AI:** Automatically listens and sees via the front camera on the main screen so kids can naturally talk, show toys, and play without tapping tiny menus.
+- **Playful Random Questions in Everyday Hindi:** Ramji chats in warm modern spoken Hindi and asks fun questions (*"बेटा आपका नाम क्या है?"*, *"क्या आपने खाना खाया?"*, *"अपना खिलौना दिखाओ!"*, *"चलो 1-2-3 सुनाओ!"*).
+- **Instant Random Hindi Stories ("कहानी सुनाओ"):** Say *"कहानी सुनाओ"* or tap one button to start a random kids-optimized Hindi story with colorful illustrations and natural voice narration!
+- **Kid-Safe Parent Controls:** No ads, no analytics, no social sharing, and a parent math gate protecting Gemini API settings.
 
 ---
 
 ## हिंदी विवरण (Hindi Listing)
 
-**ऐप का नाम:** बाल राम — श्री राम सखा  
+**ऐप का नाम:** रामजी — 3D सखा और हिंदी कहानियाँ  
 **संक्षिप्त विवरण (<= 80 अक्षर):**  
-नन्हे बाल राम के साथ बात करें, हँसें और प्यारी हिंदी कहानियाँ सुनें!
+3D रामजी से आज की हिंदी में बात करें, सवाल पूछें, खिलौना दिखाएँ और कहानी सुनें!
 
 **पूरा विवरण:**  
-मिलिए **बाल राम (श्री राम सखा)** से — बच्चों और परिवार के लिए बना एक प्यारा, बातूनी और ज्ञानवर्धक साथी!
+मिलिए **रामजी** से — बच्चों के लिए बना एक प्यारा 3D, बोलने वाला और सुनने वाला AI साथी!
 
 **मुख्य विशेषताएँ:**
-- **खेल-खेल में बातचीत:** बाल राम के मुकुट पर टैप कर आशीर्वाद लें, गालों पर टैप कर उनके साथ खिलखिलाएं और धनुष से सीख पाएं।
-- **रंगीन हिंदी कहानियाँ (बिना इंटरनेट के):** 6 प्यारी और शिक्षाप्रद कहानियाँ (*चंदा मामा और बाल राम*, *नन्ही गिलहरी की सेवा*, *गुरुकुल का मीठा नियम*, *शबरी माँ के मीठे बेर*, *फुलवारी और धनुष का चमत्कार*, *पत्थरों पर लिखा 'राम' नाम*) सुंदर चित्रों और आवाज़ के साथ सुनें।
-- **Gemini लाइव आवाज़ और कैमरा मोड:** माता-पिता की सेटिंग में Gemini API Key जोड़कर बच्चे सीधे हिंदी या अंग्रेज़ी में बाल राम से सवाल पूछ सकते हैं और कैमरे में अपनी ड्राइंग या खिलौने भी दिखा सकते हैं।
-- **बच्चों के लिए सुरक्षित:** कोई विज्ञापन नहीं, कोई लॉगिन नहीं और माता-पिता की अनुमति के लिए गणित पहेली गेट।
+- **इंटरैक्टिव 3D रामजी:** स्क्रीन पर 3D रामजी को घुमाकर देखें, मुकुट व गाल पर टैप करें और उनके साथ हँसें!
+- **ऑटोमैटिक लाइव आवाज़ और फ्रंट कैमरा:** मुख्य स्क्रीन पर लाइव बात और फ्रंट कैमरा अपने-आप जुड़कर बच्चों के खिलौने व मुस्कान देखकर जवाब देता है।
+- **आज के समय की हिंदी और मज़ेदार सवाल:** रामजी प्यार से बच्चों की तरह बात करते हैं और सवाल पूछते हैं — जैसे *"बेटा, आपका नाम क्या है?"*, *"क्या आपने खाना खाया?"*, *"Mom ने कहानी सुनाई?"*, *"अपना खिलौना दिखाओ!"*, *"1-2-3 सुनाओ!"*।
+- **बोलकर कंट्रोल और रैंडम कहानी ("कहानी सुनाओ"):** बस *"कहानी सुनाओ"* बोलें या बटन दबाएं — तुरंत बच्चों के लिए प्यारी हिंदी कहानी शुरू हो जाती है!
 
 ---
 
-**Developer:** Nithin Rajput (`nitinindore99@gmail.com`) | GitHub: `github-nitinindore99`
+**Developer:** Nithin Rajput (`nitinindore99@gmail.com`) | GitHub: `nitinindore99`

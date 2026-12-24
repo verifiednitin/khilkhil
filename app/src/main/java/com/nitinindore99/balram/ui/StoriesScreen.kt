@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material3.Button
@@ -71,7 +72,8 @@ import com.nitinindore99.balram.stories.StoryArtCanvas
 import com.nitinindore99.balram.stories.StoryNarrator
 
 /**
- * Illustrated Hindi Story Library & Interactive Reader narrated by Bal Ram.
+ * Illustrated Hindi Story Library & Reader narrated by Ramji.
+ * Supports jumping directly to a random kids story with auto-narration!
  */
 @Composable
 fun StoriesScreen(
@@ -79,9 +81,13 @@ fun StoriesScreen(
     onBack: () -> Unit,
     onTalkAboutStory: (HindiStory) -> Unit,
     modifier: Modifier = Modifier,
+    initialStoryId: String? = null,
+    autoPlayOnOpen: Boolean = false,
 ) {
-    var selectedStory by remember { mutableStateOf<HindiStory?>(null) }
-    var pageIndex by remember { mutableIntStateOf(0) }
+    var selectedStory by remember(initialStoryId) {
+        mutableStateOf(initialStoryId?.let { HindiStories.findById(it) })
+    }
+    var pageIndex by remember(initialStoryId) { mutableIntStateOf(0) }
 
     val isSpeaking by narrator.isSpeaking.collectAsState()
     val cadenceEnergy by narrator.cadenceEnergy.collectAsState()
@@ -89,6 +95,24 @@ fun StoriesScreen(
     DisposableEffect(Unit) {
         onDispose {
             narrator.stop()
+        }
+    }
+
+    // Automatically read page aloud when opened via "Kahani Sunao!"
+    LaunchedEffect(selectedStory?.id, pageIndex, autoPlayOnOpen) {
+        val st = selectedStory
+        if (st != null && autoPlayOnOpen) {
+            val page = st.pages[pageIndex.coerceIn(0, st.pages.lastIndex)]
+            val text = if (pageIndex == st.pages.lastIndex) {
+                "${page.hindiText}। और बच्चों, इस कहानी की सीख है: ${st.moralHindi}"
+            } else {
+                page.hindiText
+            }
+            narrator.speak(text, playWarmChime = pageIndex == 0) {
+                if (pageIndex < st.pages.lastIndex) {
+                    pageIndex += 1
+                }
+            }
         }
     }
 
@@ -120,6 +144,16 @@ fun StoriesScreen(
                     narrator.stop()
                     onBack()
                 },
+                onRandomStory = {
+                    val randomPick = HindiStories.pickRandom()
+                    narrator.stop()
+                    selectedStory = randomPick
+                    pageIndex = 0
+                    val text = randomPick.pages.first().hindiText
+                    narrator.speak(text, playWarmChime = true) {
+                        if (randomPick.pages.size > 1) pageIndex = 1
+                    }
+                },
                 onSelectStory = { story ->
                     narrator.stop()
                     selectedStory = story
@@ -137,6 +171,15 @@ fun StoriesScreen(
                     narrator.stop()
                     selectedStory = null
                 },
+                onNextRandomStory = {
+                    val nextPick = HindiStories.pickRandom(excludeId = currentStory.id)
+                    narrator.stop()
+                    selectedStory = nextPick
+                    pageIndex = 0
+                    narrator.speak(nextPick.pages.first().hindiText, playWarmChime = true) {
+                        if (nextPick.pages.size > 1) pageIndex = 1
+                    }
+                },
                 onPageChange = { newIndex ->
                     narrator.stop()
                     pageIndex = newIndex.coerceIn(0, currentStory.pages.lastIndex)
@@ -145,7 +188,7 @@ fun StoriesScreen(
                     if (isSpeaking) {
                         narrator.stop()
                     } else {
-                        narrator.speak(textToSpeak)
+                        narrator.speak(textToSpeak, playWarmChime = pageIndex == 0)
                     }
                 },
                 onTalkAboutStory = {
@@ -161,10 +204,10 @@ fun StoriesScreen(
 private fun StoryLibraryView(
     frameTimeMs: Long,
     onBack: () -> Unit,
+    onRandomStory: () -> Unit,
     onSelectStory: (HindiStory) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Royal Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -199,7 +242,7 @@ private fun StoryLibraryView(
             }
         }
 
-        // Welcome hero card with animated Bal Ram narrator preview
+        // Playful Ramji storyteller card + 1-tap Random Story button
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -208,50 +251,72 @@ private fun StoryLibraryView(
             colors = CardDefaults.cardColors(containerColor = Color(0xFFFFDF9B)),
             border = BorderStroke(1.5.dp, Color(0xFFE7AD43)),
         ) {
-            Row(
+            Column(
                 modifier = Modifier.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Surface(
-                    modifier = Modifier.size(68.dp),
-                    shape = CircleShape,
-                    color = Color(0xFFFFF5DC),
-                    border = BorderStroke(2.dp, Color(0xFFD97706)),
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        LordRamRenderer.draw(
-                            canvas = drawContext.canvas.nativeCanvas,
-                            width = size.width,
-                            height = size.height,
-                            timeMs = frameTimeMs,
-                            voiceEnergy = 0f,
-                            mood = LordRamRenderer.Mood.BLESSING,
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        modifier = Modifier.size(64.dp),
+                        shape = CircleShape,
+                        color = Color(0xFFFFF5DC),
+                        border = BorderStroke(2.dp, Color(0xFFD97706)),
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            LordRamRenderer.draw(
+                                canvas = drawContext.canvas.nativeCanvas,
+                                width = size.width,
+                                height = size.height,
+                                timeMs = frameTimeMs,
+                                voiceEnergy = 0f,
+                                mood = LordRamRenderer.Mood.BLESSING,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                                contentDescription = null,
+                                tint = Color(0xFFB45309),
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "रामजी की मज़ेदार कहानियाँ",
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF4A2105),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = "बटन दबाओ या बोलो “कहानी सुनाओ” — रामजी प्यारी आवाज़ में सुनाएंगे!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF6B3A10),
+                            lineHeight = 18.sp,
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                            contentDescription = null,
-                            tint = Color(0xFFB45309),
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "बाल राम का कथा दरबार",
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF4A2105),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = onRandomStory,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFD97706),
+                        contentColor = Color.White,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Casino,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "कोई भी प्यारी कहानी चुनें — बाल राम आपको हिंदी में पढ़कर सुनाएंगे और फोटो भी दिखाएंगे!",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF6B3A10),
-                        lineHeight = 18.sp,
+                        text = stringResource(R.string.mode_stories),
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
@@ -284,7 +349,7 @@ private fun StoryLibraryView(
                             bottomColor = coverPage.bgBottomColor,
                             accentColor = coverPage.accentColor,
                             modifier = Modifier
-                                .size(86.dp)
+                                .size(84.dp)
                                 .clip(RoundedCornerShape(18.dp)),
                         )
                         Spacer(modifier = Modifier.width(14.dp))
@@ -352,6 +417,7 @@ private fun StoryReaderView(
     isSpeaking: Boolean,
     cadenceEnergy: Float,
     onBackToLibrary: () -> Unit,
+    onNextRandomStory: () -> Unit,
     onPageChange: (Int) -> Unit,
     onToggleSpeak: (String) -> Unit,
     onTalkAboutStory: () -> Unit,
@@ -359,7 +425,7 @@ private fun StoryReaderView(
     val page = story.pages[pageIndex.coerceIn(0, story.pages.lastIndex)]
     val isLastPage = pageIndex == story.pages.lastIndex
     val spokenContent = if (isLastPage) {
-        "${page.hindiText}। प्यारे बच्चों, इस कहानी की सीख है: ${story.moralHindi}"
+        "${page.hindiText}। और बच्चों, इस कहानी की सीख है: ${story.moralHindi}"
     } else {
         page.hindiText
     }
@@ -369,7 +435,6 @@ private fun StoryReaderView(
             .fillMaxSize()
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
-        // Reader top bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -416,11 +481,10 @@ private fun StoryReaderView(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Illustrated scene card with floating animated Bal Ram avatar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(215.dp)
+                .height(210.dp)
                 .clip(RoundedCornerShape(26.dp)),
         ) {
             StoryArtCanvas(
@@ -460,7 +524,6 @@ private fun StoryReaderView(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Scrollable storybook text parchment card
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -526,7 +589,6 @@ private fun StoryReaderView(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Page navigation + Read aloud button
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -590,26 +652,57 @@ private fun StoryReaderView(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Talk to Bal Ram about this story
-        FilledTonalButton(
-            onClick = onTalkAboutStory,
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = Color(0xFFFFE09A),
-                contentColor = Color(0xFF4A2105),
-            ),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Mic,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.btn_discuss_with_ram),
-                fontWeight = FontWeight.Bold,
-            )
+            FilledTonalButton(
+                onClick = onNextRandomStory,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = Color(0xFFFFECB3),
+                    contentColor = Color(0xFF4A2105),
+                ),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Casino,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.btn_random_story),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontSize = 13.sp,
+                )
+            }
+
+            FilledTonalButton(
+                onClick = onTalkAboutStory,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = Color(0xFFFFE09A),
+                    contentColor = Color(0xFF4A2105),
+                ),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Mic,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.btn_discuss_with_ram),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontSize = 13.sp,
+                )
+            }
         }
     }
 }

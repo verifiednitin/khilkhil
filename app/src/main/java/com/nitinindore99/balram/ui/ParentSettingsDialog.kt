@@ -45,8 +45,17 @@ import com.nitinindore99.balram.gemini.GeminiLiveProtocol
 import com.nitinindore99.balram.gemini.ParentSettingsStore
 import kotlin.random.Random
 
+private val VOICE_HINTS = mapOf(
+    "Fola" to "Fola (खुशमिज़ाज)",
+    "Puck" to "Puck (मस्त & तेज)",
+    "Achird" to "Achird (दोस्ताना)",
+    "Sulafat" to "Sulafat (मीठी व प्यारी)",
+    "Leda" to "Leda (यंग)",
+    "Kore" to "Kore (साफ़)",
+)
+
 /**
- * Parent-gated dialog protecting Gemini API key & voice settings behind a simple arithmetic puzzle.
+ * Parent-gated dialog protecting Gemini API key & natural voice selection behind an arithmetic puzzle.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -160,10 +169,10 @@ fun ParentSettingsDialog(
                             FilterChip(
                                 selected = selected,
                                 onClick = { selectedVoice = voice },
-                                label = { Text(voice) },
+                                label = { Text(VOICE_HINTS[voice] ?: voice) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = Color(0xFFFFD54F),
-                                    selectedLabelColor = Color(0xFF4A2511),
+                                    selectedLabelColor = Color(0xFF4A2105),
                                 ),
                             )
                         }

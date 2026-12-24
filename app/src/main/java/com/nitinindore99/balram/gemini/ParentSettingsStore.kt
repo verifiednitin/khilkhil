@@ -6,7 +6,7 @@ import com.nitinindore99.balram.BuildConfig
 class ParentSettingsStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(
         "bal_ram_parent_prefs",
-        Context.MODE_PRIVATE
+        Context.MODE_PRIVATE,
     )
 
     fun getGeminiApiKey(): String {
@@ -25,9 +25,14 @@ class ParentSettingsStore(context: Context) {
         prefs.edit().remove(KEY_API_KEY).apply()
     }
 
-    fun getSelectedVoice(): String =
-        prefs.getString(KEY_VOICE, GeminiLiveProtocol.DEFAULT_VOICE)
-            ?: GeminiLiveProtocol.DEFAULT_VOICE
+    fun getSelectedVoice(): String {
+        val stored = prefs.getString(KEY_VOICE, GeminiLiveProtocol.DEFAULT_VOICE)
+        return if (stored in GeminiLiveProtocol.AVAILABLE_VOICES) {
+            stored!!
+        } else {
+            GeminiLiveProtocol.DEFAULT_VOICE
+        }
+    }
 
     fun saveSelectedVoice(voice: String) {
         prefs.edit().putString(KEY_VOICE, voice).apply()

@@ -1,32 +1,32 @@
-# Bal Ram (बाल राम — Shri Ram Sakha)
+# Ramji (रामजी — Interactive 3D Hindi Companion)
 
-An interactive, kid-friendly Talking-companion Android app built with **Kotlin, Jetpack Compose, Material 3, Android Canvas**, and **Google Gemini Live API**.
+An interactive, 3D kid-focused Android companion built with **Kotlin, Jetpack Compose, OpenGL ES 2.0, CameraX**, and **Google Gemini Live API**.
 
-> *"Interactive Bal Ram talks kindly with kids, laughs together, listens & sees via Gemini Live Voice/Camera Mode, and reads illustrated Hindi stories aloud!"*
+> *"Interactive 3D Ramji talks in today's everyday Hindi, listens & sees via always-on Voice + Front Camera, asks cute kids' questions, and tells kid-optimized Hindi stories on command!"*
 
 ## Key Features
 
-- **Talking-Companion Stage (`LordRamRenderer`)**: Animated Lord Ram rendered smoothly on `android.graphics.Canvas` with breathing, blinking, golden halo, sparkles, lip-sync animation, and touch zones (Crown blessing, playful Face giggle, Bow wisdom, Heart greeting).
-- **Gemini Live Voice & Camera Modes (`models/gemini-live-1`)**: Real-time bidirectional Hindi/English conversation (`BidiGenerateContent`) and CameraX live vision so Bal Ram can chat, laugh, answer curious questions, and see drawings or toys shown by children.
-- **Inbuilt Illustrated Hindi Stories (`HindiStories` + `StoryNarrator`)**: 6 kid-friendly offline stories (*चंदा मामा और बाल राम*, *नन्ही गिलहरी की सेवा*, *गुरुकुल का मीठा नियम*, *शबरी माँ के मीठे बेर*, *फुलवारी और धनुष का चमत्कार*, *पत्थरों पर लिखा 'राम' नाम*) with animated procedural storybook illustrations and Hindi Text-to-Speech read-aloud.
-- **Parent-Gated API Settings**: Parent math gate protecting optional local `GEMINI_API_KEY` and voice selection (`Fola`, `Kore`, `Puck`, `Aoede`), with full offline play & Hindi storytelling even without a key.
-- **Clean Kid-Focused Experience**: No ads, no analytics, no social sharing/QR bloat, no login wall, and runtime permissions (`RECORD_AUDIO`, `CAMERA`) requested only when entering Voice or Camera Mode.
+- **Real-Time 3D Ramji Idol (`Ram3dGlRenderer` + `Ram3dStageView`)**: Sculpted OpenGL ES 2.0 3D Ramji seated on a layered pink-gold lotus pedestal with Blinn-Phong + rim lighting, blinking eyelids, live lip-sync, drag-to-rotate spring physics, golden mukut with peacock plume, Kodanda bow, orbiting sparkles, and touch reactions.
+- **Always-On Main-Screen Voice + Front Camera (`models/gemini-live-1`)**: Automatically activates live microphone audio + front camera preview on the main screen (once runtime permissions & Gemini API key are configured), using `slidingWindow` context compression for smooth ongoing sessions.
+- **Natural Modern Spoken Hindi (`आज के समय की हिंदी`)**: Ramji talks naturally like warm modern family speech, asks playful everyday kids' questions (*बेटा आपका नाम क्या है?*, *क्या आपने खाना खाया?*, *Mom ने आपको कहानी सुनाई?*, *आपका खिलौना दिखाओ*, *1-2-3 सुनाओ!* etc.), and reacts to toys shown on the front camera.
+- **Voice-Controlled App & Random Kids Stories (`"कहानी सुनाओ"`)**: Gemini Live function calling (`play_random_story`, `set_camera_mode`, `ask_random_question`, `trigger_reaction`, `open_parent_settings`, `pause_live_chat`) plus offline Hindi `SpeechRecognizer` fallback. Saying *"कहानी सुनाओ"* or tapping the button picks and narrates a random story from 8 kids-optimized Hindi stories!
+- **Upgraded Expressive Hindi Voice**: Live Gemini AI studio audio when connected, plus enhanced offline `StoryNarrator` selecting the highest-quality local Hindi neural voice with natural pauses and warm acoustic chimes.
+- **Parent-Gated Settings & Kid Safety**: Arithmetic parent gate protecting Gemini API key & voice choices, zero ads/analytics/login/social sharing.
 
-## Setup & Build
+## Build & Run
 
+- **App Name**: `Ramji` / `रामजी`
 - **Package / Application ID**: `com.nitinindore99.balram`
 - **Min / Target SDK**: 26 / 35
-- **Optional Build-Time Gemini Key**: Add `GEMINI_API_KEY=...` in git-ignored `local.properties` (or enter it in-app via **Parent Settings**).
-- **Version Management**: Update `VERSION_CODE` and `VERSION_NAME` in `version.properties`.
 
 ```bash
 ./gradlew testDebugUnitTest --no-daemon
 ./gradlew assembleDebug --no-daemon
-./gradlew bundleRelease --no-daemon
+./gradlew assembleRelease bundleRelease --no-daemon
 ```
 
-## Developer
+## Developer & Credit
 
-- **Name**: Nithin Rajput
+- **Developer**: Nithin Rajput
 - **Email**: `nitinindore99@gmail.com`
-- **GitHub**: `github-nitinindore99` ([verifiednitin/khilkhil](https://github.com/verifiednitin/khilkhil))
+- **GitHub**: `nitinindore99`

@@ -1,30 +1,28 @@
-# Privacy Policy — Bal Ram (बाल राम)
+# Privacy Policy — Ramji (रामजी)
 
+**App Name:** Ramji (रामजी)  
 **Package:** `com.nitinindore99.balram`  
 **Effective Date:** December 24, 2026
 
 ## 1. Overview
-**Bal Ram** is an interactive, kid-friendly storytelling and voice companion app. We prioritize children's safety and privacy:
+**Ramji** is an interactive 3D kids storytelling and voice companion app. We prioritize children's safety and privacy:
 
-- **No Accounts or Ads:** Bal Ram does not require sign-in or user accounts, and contains zero third-party advertisements or behavioral analytics SDKs.
-- **Offline Play & Stories:** Touch interactions, animations, gentle sound chimes, and all inbuilt Hindi stories work locally on the device using Android's Text-to-Speech engine without sending data off the phone.
+- **No Accounts or Ads:** Ramji does not require sign-in or accounts and contains zero third-party advertisements or analytics SDKs.
+- **Offline Play & Stories:** 3D animations, playful touch chimes, and inbuilt Hindi stories work locally on the device.
 
 ## 2. Permissions Used
-Bal Ram only requests sensitive permissions at runtime when a user actively chooses the corresponding live feature:
+Ramji requests runtime permissions only when needed for live voice/camera features:
 
-- **`android.permission.RECORD_AUDIO` (Microphone):** Requested only when opening **Voice Mode** or **Camera Mode**, solely to stream live voice audio to the Gemini Live session and respond in real time. Audio is never saved to permanent files or uploaded to any developer-owned server.
-- **`android.permission.CAMERA` (Camera):** Requested only when opening **Camera Mode**, solely to let Bal Ram see objects or drawings shown during an active session. Camera frames are not recorded or stored.
-- **`android.permission.INTERNET` (Network):** Used solely for encrypted WebSocket communication (`wss://generativelanguage.googleapis.com`) when live **Voice Mode** or **Camera Mode** is started with a parent-configured Gemini API key.
+- **`android.permission.RECORD_AUDIO` (Microphone):** Used to capture live voice speech and voice commands (streamed to the configured Gemini Live session or processed via Android's SpeechRecognizer). Audio is never saved permanently or uploaded to developer servers.
+- **`android.permission.CAMERA` (Front Camera):** Used when Camera Mode is active on the main screen so Ramji can react to drawings, toys, or smiles in real time. Camera frames are never saved or recorded.
+- **`android.permission.INTERNET` (Network):** Used for encrypted WebSocket communication (`wss://generativelanguage.googleapis.com`) when live Gemini AI Voice/Camera mode is active with a parent-configured Gemini API key.
 
-## 3. Parent Gate & API Key Storage
-- The **Parent Settings** screen is protected by an arithmetic gate intended for parents/guardians.
-- Any parent-supplied Gemini API key and voice preference are stored locally on the device in private Android `SharedPreferences` and can be cleared anytime inside Parent Settings.
-- When live AI modes are used, voice audio and optional camera frames are processed directly by Google's Gemini API under Google's applicable API privacy terms. The app developer (`Nithin Rajput`) does not operate any backend servers or collect user data.
+## 3. Parent Gate & Storage
+- **Parent Settings** is protected by an arithmetic puzzle for parents/guardians.
+- Any parent-entered Gemini API key and voice choice stay locally on the phone in private Android `SharedPreferences` and can be cleared anytime.
+- The developer (`Nithin Rajput`) does not operate any backend servers or collect user data.
 
-## 4. Children's Privacy
-Because Bal Ram has no accounts, profiles, analytics, ads, or developer servers, we do not collect personal information from children. Parents can revoke microphone or camera permissions anytime through Android System Settings.
-
-## 5. Contact
+## 4. Contact
 - **Developer:** Nithin Rajput  
 - **Email:** `nitinindore99@gmail.com`  
-- **GitHub:** `github-nitinindore99`
+- **GitHub:** `nitinindore99`
