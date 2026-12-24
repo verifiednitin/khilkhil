@@ -18,6 +18,8 @@ enum class OfflineVoiceCommand {
     ENABLE_CAMERA,
     OPEN_STORIES,
     OPEN_SETTINGS,
+    OPEN_ABOUT,
+    CLOSE_PANEL,
     UNKNOWN_CHAT,
 }
 
@@ -25,14 +27,28 @@ object VoiceCommandRouter {
     fun classifyOfflineHindiCommand(spoken: String): OfflineVoiceCommand {
         val text = spoken.lowercase().trim()
         return when {
-            text.contains("कहानी") || text.contains("कहानिय") || text.contains("kahani") || text.contains("story") || text.contains("stories") -> {
-                if (text.contains("किताब") || text.contains("सब") || text.contains("all") || text.contains("कहानिय") || text.contains("stories")) {
+            text.contains("about") || text.contains("अबाउट") || text.contains("एबाउट") ||
+                text.contains("डेवलपर") || text.contains("developer") || text.contains("क्रेडिट") ||
+                text.contains("credit") || text.contains("बारे में") || text.contains("nithin") ||
+                text.contains("नितिन") ->
+                OfflineVoiceCommand.OPEN_ABOUT
+            text.contains("सेटिंग") || text.contains("setting") || text.contains("api key") ||
+                text.contains("आवाज़ बदल") || text.contains("आवाज बदल") ->
+                OfflineVoiceCommand.OPEN_SETTINGS
+            text.contains("वापस") || text.contains("back") || text.contains("बंद") || text.contains("close") ->
+                OfflineVoiceCommand.CLOSE_PANEL
+            text.contains("कहानी") || text.contains("कहानिय") || text.contains("kahani") ||
+                text.contains("story") || text.contains("stories") -> {
+                if (text.contains("किताब") || text.contains("सब") || text.contains("लिस्ट") ||
+                    text.contains("all") || text.contains("कहानिय") || text.contains("stories")
+                ) {
                     OfflineVoiceCommand.OPEN_STORIES
                 } else {
                     OfflineVoiceCommand.PLAY_RANDOM_STORY
                 }
             }
-            text.contains("हँस") || text.contains("हंस") || text.contains("hans") || text.contains("laugh") || text.contains("joke") ->
+            text.contains("हँस") || text.contains("हंस") || text.contains("hans") ||
+                text.contains("laugh") || text.contains("joke") ->
                 OfflineVoiceCommand.LAUGH
             text.contains("आशीर्वाद") || text.contains("ashirwad") || text.contains("bless") ->
                 OfflineVoiceCommand.BLESSING
@@ -40,16 +56,14 @@ object VoiceCommandRouter {
                 OfflineVoiceCommand.ASK_QUESTION
             text.contains("कैमरा") || text.contains("camera") || text.contains("देखो") ->
                 OfflineVoiceCommand.ENABLE_CAMERA
-            text.contains("सेटिंग") || text.contains("setting") ->
-                OfflineVoiceCommand.OPEN_SETTINGS
             else -> OfflineVoiceCommand.UNKNOWN_CHAT
         }
     }
 }
 
 /**
- * Offline / non-Gemini fallback voice command recognizer using Android's SpeechRecognizer
- * so kids can still control stories, laughs, questions, and modes by voice even before adding an API key.
+ * Offline / fallback Hindi SpeechRecognizer loop allowing completely hands-free voice control
+ * of stories, settings, about tab, and play modes even when Gemini Live isn't active.
  */
 class OfflineSpeechListener(context: Context) {
 

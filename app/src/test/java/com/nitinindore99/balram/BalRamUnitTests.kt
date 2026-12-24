@@ -43,8 +43,12 @@ class BalRamUnitTests {
         val decls = tools.getJSONObject(0).getJSONArray("functionDeclarations")
         val toolNames = (0 until decls.length()).map { decls.getJSONObject(it).getString("name") }
         assertTrue(toolNames.contains("play_random_story"))
+        assertTrue(toolNames.contains("open_stories_library"))
         assertTrue(toolNames.contains("set_camera_mode"))
         assertTrue(toolNames.contains("ask_random_question"))
+        assertTrue(toolNames.contains("open_parent_settings"))
+        assertTrue(toolNames.contains("open_about"))
+        assertTrue(toolNames.contains("close_active_modal"))
 
         val genCfg = setup.getJSONObject("generationConfig")
         assertEquals("AUDIO", genCfg.getJSONArray("responseModalities").getString(0))
@@ -216,6 +220,18 @@ class BalRamUnitTests {
         assertEquals(
             OfflineVoiceCommand.ASK_QUESTION,
             VoiceCommandRouter.classifyOfflineHindiCommand("कोई नया सवाल पूछो"),
+        )
+        assertEquals(
+            OfflineVoiceCommand.OPEN_ABOUT,
+            VoiceCommandRouter.classifyOfflineHindiCommand("About खोलो डेवलपर कौन है"),
+        )
+        assertEquals(
+            OfflineVoiceCommand.OPEN_SETTINGS,
+            VoiceCommandRouter.classifyOfflineHindiCommand("Parent Settings खोलो"),
+        )
+        assertEquals(
+            OfflineVoiceCommand.CLOSE_PANEL,
+            VoiceCommandRouter.classifyOfflineHindiCommand("वापस बंद करो"),
         )
 
         val clauses = StoryNarrator.splitExpressiveClauses("अरे बेटा! चलो कहानी सुनें। मज़ा आएगा?")

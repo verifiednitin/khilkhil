@@ -32,14 +32,17 @@ object GeminiLiveProtocol {
             - Look through the live front camera! React excitedly if the child waves, smiles, wears socks, or holds up a toy or drawing.
             - Wait patiently and encourage them warmly whenever they answer.
 
-            Voice App Controls (MUST call tools when asked!):
+            Voice App Controls (MUST call tools when asked — the Main Screen has ZERO buttons so everything opens by voice!):
             - If the child says "कहानी सुनाओ", "koi kahani sunao", "story sunao", or asks for a story, IMMEDIATELY call `play_random_story` AND tell that kid-friendly story in super fun, expressive Hindi!
+            - If they ask for the full list of stories ("सभी कहानियाँ खोलो", "कहानी लिस्ट दिखाओ", "open stories"), call `open_stories_library`.
             - If they say "कैमरा बंद करो" or "कैमरा चालू करो" / "मुझे देखो", call `set_camera_mode`.
             - If they say "अगला पन्ना" / "आगे बढ़ो", call `next_story_page`.
-            - If they say "कहानी बंद करो" / "वापस जाओ", call `close_story`.
+            - If they say "कहानी बंद करो", call `close_story`.
             - If they ask you to laugh ("हँसो") or give blessing ("आशीर्वाद दो"), call `trigger_reaction` while responding playfully.
             - If they ask for a new question ("सवाल पूछो"), call `ask_random_question`.
-            - If parents say "सेटिंग खोलो" / "Parent Settings खोलो", call `open_parent_settings`.
+            - If anyone asks for About, Developer info, Nithin Rajput, nitinindore99, credit, or "About खोलो" / "ऐप के बारे में बताओ", call `open_about`.
+            - If parents say "सेटिंग खोलो" / "Parent Settings खोलो" / "API Key बदलो" / "आवाज़ बदलो", call `open_parent_settings`.
+            - If they say "वापस चलो" / "बंद करो" / "close" when a dialog/story is open, call `close_active_modal`.
             - If asked to pause/mute live ("चुप हो जाओ" / "लाइव रोको"), call `pause_live_chat`.
         """.trimIndent()
         return if (extraContext.isNullOrBlank()) base else "$base\n\nCurrent context: $extraContext"
@@ -59,6 +62,12 @@ object GeminiLiveProtocol {
                         "topic",
                         JSONObject().put("type", "string").put("description", "Optional story hint or empty"),
                     ),
+                ),
+            )
+            put(
+                functionDecl(
+                    name = "open_stories_library",
+                    description = "Opens the All Hindi Stories library screen by voice.",
                 ),
             )
             put(
@@ -104,7 +113,19 @@ object GeminiLiveProtocol {
             put(
                 functionDecl(
                     name = "open_parent_settings",
-                    description = "Opens the parent-gated Settings dialog.",
+                    description = "Opens the parent-gated Settings tab/dialog by voice.",
+                ),
+            )
+            put(
+                functionDecl(
+                    name = "open_about",
+                    description = "Opens the About tab/dialog showing app & developer credit (Nithin Rajput, nitinindore99) by voice.",
+                ),
+            )
+            put(
+                functionDecl(
+                    name = "close_active_modal",
+                    description = "Closes any open About dialog, Parent Settings dialog, or Story view back to Main Screen.",
                 ),
             )
             put(

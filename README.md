@@ -1,17 +1,17 @@
-# Ramji (रामजी — Interactive 3D Hindi Companion)
+# Ramji (रामजी — Pure Voice Interactive 3D Companion)
 
-An interactive, 3D kid-focused Android companion built with **Kotlin, Jetpack Compose, OpenGL ES 2.0, CameraX**, and **Google Gemini Live API**.
+An interactive, clean, full-screen 3D kid-focused Android companion built with **Kotlin, Jetpack Compose, CameraX**, and **Google Gemini Live API**.
 
-> *"Interactive 3D Ramji talks in today's everyday Hindi, listens & sees via always-on Voice + Front Camera, asks cute kids' questions, and tells kid-optimized Hindi stories on command!"*
+> *"Zero buttons and zero captions on the Main Screen — just living 3D Ramji listening & seeing via always-on Voice + Front Camera, talking in today's Hindi, asking playful questions, and opening stories, Settings, and About completely by voice!"*
 
 ## Key Features
 
-- **Real-Time 3D Ramji Idol (`Ram3dGlRenderer` + `Ram3dStageView`)**: Sculpted OpenGL ES 2.0 3D Ramji seated on a layered pink-gold lotus pedestal with Blinn-Phong + rim lighting, blinking eyelids, live lip-sync, drag-to-rotate spring physics, golden mukut with peacock plume, Kodanda bow, orbiting sparkles, and touch reactions.
-- **Always-On Main-Screen Voice + Front Camera (`models/gemini-live-1`)**: Automatically activates live microphone audio + front camera preview on the main screen (once runtime permissions & Gemini API key are configured), using `slidingWindow` context compression for smooth ongoing sessions.
-- **Natural Modern Spoken Hindi (`आज के समय की हिंदी`)**: Ramji talks naturally like warm modern family speech, asks playful everyday kids' questions (*बेटा आपका नाम क्या है?*, *क्या आपने खाना खाया?*, *Mom ने आपको कहानी सुनाई?*, *आपका खिलौना दिखाओ*, *1-2-3 सुनाओ!* etc.), and reacts to toys shown on the front camera.
-- **Voice-Controlled App & Random Kids Stories (`"कहानी सुनाओ"`)**: Gemini Live function calling (`play_random_story`, `set_camera_mode`, `ask_random_question`, `trigger_reaction`, `open_parent_settings`, `pause_live_chat`) plus offline Hindi `SpeechRecognizer` fallback. Saying *"कहानी सुनाओ"* or tapping the button picks and narrates a random story from 8 kids-optimized Hindi stories!
-- **Upgraded Expressive Hindi Voice**: Live Gemini AI studio audio when connected, plus enhanced offline `StoryNarrator` selecting the highest-quality local Hindi neural voice with natural pauses and warm acoustic chimes.
-- **Parent-Gated Settings & Kid Safety**: Arithmetic parent gate protecting Gemini API key & voice choices, zero ads/analytics/login/social sharing.
+- **Living Full-Screen 3D Ramji (`RamjiIdolStage`)**: Warm Pixar-3D Ramji artwork (`ramji_3d_idol`) brought alive with real-time 3D perspective sway & drag-to-turn physics, synchronized eye blinking, live voice lip-sync, glowing golden tilak & halo, and floating petals.
+- **Zero Buttons & Zero Captions Main Screen**: Uncluttered full-screen 3D character with a clean floating front camera feed (`CameraPreviewBox`), keeping all attention on interacting naturally with Ramji.
+- **Always-On Voice + Front Camera (`models/gemini-live-1`)**: Automatically starts live mic & front camera on the Main Screen once permissions and Gemini key are present, with `slidingWindow` context compression and auto-reconnect.
+- **100% Voice-Accessible Navigation & Tabs**: Speak *"कहानी सुनाओ"*, *"सभी कहानियाँ दिखाओ"*, *"सेटिंग खोलो"*, *"अबाउट खोलो"* / *"डेवलपर कौन है"*, *"हँसो"*, *"कैमरा बंद करो"*, *"नया सवाल पूछो"*, or *"बंद करो"* — handled via Gemini Live Function Calling (`tools`) plus offline Hindi `SpeechRecognizer` (`VoiceCommandRouter`).
+- **Today's Spoken Hindi + Playful Random Questions (`RamjiQuestionEngine`)**: All 11 kid questions (*बेटा आपका नाम क्या है?*, *क्या आपने खाना खाया?*, *Mom ने आपको कहानी सुनाई?*, *अपना खिलौना दिखाओ*, *1-2-3 सुनाओ!*, etc.) asked naturally with proactive listening.
+- **Inbuilt Kids Stories (`HindiStories` + `StoryNarrator`)**: 8 kid-optimized Hindi stories told in rich Gemini AI voice (when connected) or neural-quality offline Hindi TTS.
 
 ## Build & Run
 

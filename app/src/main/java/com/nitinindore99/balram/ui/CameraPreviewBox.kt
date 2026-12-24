@@ -54,6 +54,7 @@ fun CameraPreviewBox(
     onFrameJpeg: (ByteArray) -> Unit,
     modifier: Modifier = Modifier,
     initialLensFacing: Int = CameraSelector.LENS_FACING_FRONT,
+    showSwitchButton: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -154,26 +155,28 @@ fun CameraPreviewBox(
             factory = { previewView },
             modifier = Modifier.fillMaxSize(),
         )
-        IconButton(
-            onClick = {
-                lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
-                    CameraSelector.LENS_FACING_BACK
-                } else {
-                    CameraSelector.LENS_FACING_FRONT
-                }
-            },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(6.dp)
-                .size(30.dp)
-                .background(Color.Black.copy(alpha = 0.55f), CircleShape),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Cameraswitch,
-                contentDescription = "Switch camera",
-                tint = Color.White,
-                modifier = Modifier.size(16.dp),
-            )
+        if (showSwitchButton) {
+            IconButton(
+                onClick = {
+                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
+                        CameraSelector.LENS_FACING_BACK
+                    } else {
+                        CameraSelector.LENS_FACING_FRONT
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .size(30.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Cameraswitch,
+                    contentDescription = "Switch camera",
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
     }
 }

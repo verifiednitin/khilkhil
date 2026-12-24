@@ -2,6 +2,7 @@ package com.nitinindore99.balram.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,24 +49,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nitinindore99.balram.R
-import com.nitinindore99.balram.renderer.LordRamRenderer
 import com.nitinindore99.balram.stories.HindiStories
 import com.nitinindore99.balram.stories.HindiStory
 import com.nitinindore99.balram.stories.StoryArtCanvas
@@ -73,7 +73,7 @@ import com.nitinindore99.balram.stories.StoryNarrator
 
 /**
  * Illustrated Hindi Story Library & Reader narrated by Ramji.
- * Supports jumping directly to a random kids story with auto-narration!
+ * Uses the same 3D Ramji portrait avatar cleanly unified with Main Screen.
  */
 @Composable
 fun StoriesScreen(
@@ -98,7 +98,6 @@ fun StoriesScreen(
         }
     }
 
-    // Automatically read page aloud when opened via "Kahani Sunao!"
     LaunchedEffect(selectedStory?.id, pageIndex, autoPlayOnOpen) {
         val st = selectedStory
         if (st != null && autoPlayOnOpen) {
@@ -113,13 +112,6 @@ fun StoriesScreen(
                     pageIndex += 1
                 }
             }
-        }
-    }
-
-    var frameTimeMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            withFrameMillis { ms -> frameTimeMs = ms }
         }
     }
 
@@ -139,7 +131,6 @@ fun StoriesScreen(
         val currentStory = selectedStory
         if (currentStory == null) {
             StoryLibraryView(
-                frameTimeMs = frameTimeMs,
                 onBack = {
                     narrator.stop()
                     onBack()
@@ -149,8 +140,7 @@ fun StoriesScreen(
                     narrator.stop()
                     selectedStory = randomPick
                     pageIndex = 0
-                    val text = randomPick.pages.first().hindiText
-                    narrator.speak(text, playWarmChime = true) {
+                    narrator.speak(randomPick.pages.first().hindiText, playWarmChime = true) {
                         if (randomPick.pages.size > 1) pageIndex = 1
                     }
                 },
@@ -164,7 +154,6 @@ fun StoriesScreen(
             StoryReaderView(
                 story = currentStory,
                 pageIndex = pageIndex,
-                frameTimeMs = frameTimeMs,
                 isSpeaking = isSpeaking,
                 cadenceEnergy = cadenceEnergy,
                 onBackToLibrary = {
@@ -201,8 +190,35 @@ fun StoriesScreen(
 }
 
 @Composable
+private fun RamjiMiniPortrait(
+    voiceEnergy: Float = 0f,
+    modifier: Modifier = Modifier,
+) {
+    val scale = 1.68f + voiceEnergy * 0.08f
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = Color(0xFFFFF5DC),
+        border = BorderStroke(2.dp, Color(0xFFFFCA28)),
+        shadowElevation = 4.dp,
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ramji_3d_idol),
+            contentDescription = stringResource(R.string.cd_bal_ram),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationY = size.height * 0.64f
+                },
+        )
+    }
+}
+
+@Composable
 private fun StoryLibraryView(
-    frameTimeMs: Long,
     onBack: () -> Unit,
     onRandomStory: () -> Unit,
     onSelectStory: (HindiStory) -> Unit,
@@ -242,7 +258,6 @@ private fun StoryLibraryView(
             }
         }
 
-        // Playful Ramji storyteller card + 1-tap Random Story button
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -256,23 +271,7 @@ private fun StoryLibraryView(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        modifier = Modifier.size(64.dp),
-                        shape = CircleShape,
-                        color = Color(0xFFFFF5DC),
-                        border = BorderStroke(2.dp, Color(0xFFD97706)),
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            LordRamRenderer.draw(
-                                canvas = drawContext.canvas.nativeCanvas,
-                                width = size.width,
-                                height = size.height,
-                                timeMs = frameTimeMs,
-                                voiceEnergy = 0f,
-                                mood = LordRamRenderer.Mood.BLESSING,
-                            )
-                        }
-                    }
+                    RamjiMiniPortrait(modifier = Modifier.size(64.dp))
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -292,7 +291,7 @@ private fun StoryLibraryView(
                         }
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
-                            text = "बटन दबाओ या बोलो “कहानी सुनाओ” — रामजी प्यारी आवाज़ में सुनाएंगे!",
+                            text = "बोलो “कहानी सुनाओ” या कोई भी प्यारी कहानी चुनें!",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFF6B3A10),
                             lineHeight = 18.sp,
@@ -413,7 +412,6 @@ private fun StoryLibraryView(
 private fun StoryReaderView(
     story: HindiStory,
     pageIndex: Int,
-    frameTimeMs: Long,
     isSpeaking: Boolean,
     cadenceEnergy: Float,
     onBackToLibrary: () -> Unit,
@@ -495,31 +493,13 @@ private fun StoryReaderView(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            Surface(
+            RamjiMiniPortrait(
+                voiceEnergy = if (isSpeaking) cadenceEnergy else 0f,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(12.dp)
                     .size(72.dp),
-                shape = CircleShape,
-                color = Color(0xFFFFF6DE).copy(alpha = 0.94f),
-                border = BorderStroke(2.dp, Color(0xFFFFCA28)),
-                shadowElevation = 4.dp,
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    LordRamRenderer.draw(
-                        canvas = drawContext.canvas.nativeCanvas,
-                        width = size.width,
-                        height = size.height,
-                        timeMs = frameTimeMs,
-                        voiceEnergy = if (isSpeaking) cadenceEnergy else 0f,
-                        mood = if (isSpeaking) {
-                            LordRamRenderer.Mood.SPEAKING
-                        } else {
-                            LordRamRenderer.Mood.IDLE
-                        },
-                    )
-                }
-            }
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
