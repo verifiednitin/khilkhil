@@ -7,6 +7,7 @@ activityCompose = "1.9.3"
 composeBom = "2024.11.00"
 camerax = "1.4.2"
 okhttp = "4.12.0"
+filament = "1.64.1"
 junit = "4.13.2"
 
 [libraries]
@@ -28,6 +29,10 @@ androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycl
 androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+
+filament-android = { group = "com.google.android.filament", name = "filament-android", version.ref = "filament" }
+filament-gltfio = { group = "com.google.android.filament", name = "gltfio-android", version.ref = "filament" }
+filament-utils = { group = "com.google.android.filament", name = "filament-utils-android", version.ref = "filament" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 

@@ -5,6 +5,7 @@ import com.nitinindore99.balram.audio.VoiceCommandRouter
 import com.nitinindore99.balram.gemini.GeminiLiveProtocol
 import com.nitinindore99.balram.gemini.ParentSettingsStore
 import com.nitinindore99.balram.gemini.RamjiQuestionEngine
+import com.nitinindore99.balram.renderer.BabyRamStageController
 import com.nitinindore99.balram.renderer.LordRamRenderer
 import com.nitinindore99.balram.stories.HindiStories
 import com.nitinindore99.balram.stories.StoryNarrator
@@ -272,5 +273,83 @@ class BalRamUnitTests {
             LordRamRenderer.TouchZone.BOW_HAND,
             LordRamRenderer.hitTestZone(w * 0.15f, h * 0.65f, w, h),
         )
+    }
+
+    @Test
+    fun `baby ram controller starts Idle and crossfades to touch animations back to Idle`() {
+        val controller = BabyRamStageController()
+        val durations = mapOf(
+            "Idle" to 4.0f,
+            "HeadTap" to 1.5f,
+            "Wave" to 2.4f,
+            "Spin" to 1.6f,
+            "Jump" to 1.4f,
+            "Dance" to 4.0f,
+            "Namaste" to 3.0f,
+            "Talk" to 2.0f,
+        )
+
+        val idleFrame = controller.step(0.016f, 0f, durations)
+        assertEquals("Idle", idleFrame.currentClip)
+        assertNull(idleFrame.mouthScaleY)
+
+        // Crown tap triggers HeadTap with CROWN zone and 0.25s crossfade from Idle
+        val zone = controller.triggerTouchTap(normX = 0.5f, normY = 0.30f, aspect = 0.45f)
+        assertEquals(LordRamRenderer.TouchZone.CROWN, zone)
+
+        val fadeFrame = controller.step(0.05f, 0f, durations)
+        assertEquals("HeadTap", fadeFrame.currentClip)
+        assertEquals("Idle", fadeFrame.prevClip)
+        assertTrue(fadeFrame.crossFadeAlpha in 0.1f..0.4f)
+
+        // Advance past HeadTap 1.5s duration (clamped max 0.05s per step) into crossfade back to Idle
+        repeat(38) {
+            controller.step(0.04f, 0f, durations)
+        }
+        val midReturnFrame = controller.step(0.04f, 0f, durations)
+        assertEquals("Idle", midReturnFrame.currentClip)
+        assertEquals("HeadTap", midReturnFrame.prevClip)
+        assertTrue(midReturnFrame.crossFadeAlpha in 0.01f..0.99f)
+
+        // Advance past remaining 0.25s crossfade
+        repeat(8) {
+            controller.step(0.04f, 0f, durations)
+        }
+        val settledFrame = controller.step(0.04f, 0f, durations)
+        assertEquals("Idle", settledFrame.currentClip)
+        assertNull(settledFrame.prevClip)
+
+        // Verify lower leg tap plays Jump and side arm tap plays Spin
+        controller.triggerTouchTap(normX = 0.5f, normY = 0.72f, aspect = 0.45f)
+        val jumpFrame = controller.step(0.02f, 0f, durations)
+        assertEquals("Jump", jumpFrame.currentClip)
+
+        val bowZone = controller.triggerTouchTap(normX = 0.15f, normY = 0.56f, aspect = 0.45f)
+        assertEquals(LordRamRenderer.TouchZone.BOW_HAND, bowZone)
+        val armFrame = controller.step(0.02f, 0f, durations)
+        assertEquals("Spin", armFrame.currentClip)
+    }
+
+    @Test
+    fun `baby ram controller maps SPEAKING mood and audio volume to Mouth Y scale`() {
+        val controller = BabyRamStageController()
+        val durations = mapOf("Idle" to 4.0f, "Talk" to 2.0f, "Dance" to 4.0f)
+
+        controller.setMood(LordRamRenderer.Mood.SPEAKING)
+        var latest = controller.step(0.05f, 0.8f, durations)
+        assertEquals("Talk", latest.currentClip)
+
+        repeat(10) {
+            latest = controller.step(0.04f, 0.9f, durations)
+        }
+        val mouthY = latest.mouthScaleY
+        assertNotNull(mouthY)
+        assertTrue("Expected mouth Y scale > 2f for loud audio, got $mouthY", mouthY!! > 2.0f)
+        assertTrue("Expected mouth Y scale <= 4f, got $mouthY", mouthY <= 4.0f)
+
+        controller.setMood(LordRamRenderer.Mood.IDLE)
+        val returning = controller.step(0.05f, 0f, durations)
+        assertEquals("Idle", returning.currentClip)
+        assertEquals("Talk", returning.prevClip)
     }
 }
