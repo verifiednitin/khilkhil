@@ -194,16 +194,16 @@ private fun RamjiMiniPortrait(
     voiceEnergy: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
-    val scale = 1.68f + voiceEnergy * 0.08f
+    val scale = 1.48f + voiceEnergy * 0.08f
     Surface(
         modifier = modifier,
         shape = CircleShape,
         color = Color(0xFFFFF5DC),
-        border = BorderStroke(2.dp, Color(0xFFFFCA28)),
-        shadowElevation = 4.dp,
+        border = BorderStroke(2.5.dp, Color(0xFFFFCA28)),
+        shadowElevation = 6.dp,
     ) {
         Image(
-            painter = painterResource(id = R.drawable.ramji_3d_idol),
+            painter = painterResource(id = R.drawable.ramji_logo_fg),
             contentDescription = stringResource(R.string.cd_bal_ram),
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -211,7 +211,6 @@ private fun RamjiMiniPortrait(
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
-                    translationY = size.height * 0.64f
                 },
         )
     }

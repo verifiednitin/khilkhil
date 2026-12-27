@@ -191,8 +191,10 @@ class GeminiLiveClient(
                     _voiceEnergy.value = rms
                 }
                 is GeminiLiveProtocol.ServerEvent.InputTranscript -> {
-                    _lastActivityAtMs.value = System.currentTimeMillis()
-                    _userTranscript.value = ev.text
+                    if (_state.value != ConnectionState.SPEAKING && !audioPipeline.isSpeakerBusy()) {
+                        _lastActivityAtMs.value = System.currentTimeMillis()
+                        _userTranscript.value = ev.text
+                    }
                 }
                 is GeminiLiveProtocol.ServerEvent.OutputTranscript -> {
                     _lastActivityAtMs.value = System.currentTimeMillis()
@@ -265,6 +267,10 @@ class GeminiLiveClient(
     fun sendToolResponse(callId: String, name: String, resultMessage: String) {
         if (!setupReady) return
         webSocket?.send(GeminiLiveProtocol.buildToolResponseJson(callId, name, resultMessage))
+    }
+
+    fun blockMicFor(durationMs: Long) {
+        audioPipeline.markExternalPlayback(durationMs)
     }
 
     private fun stopAudioAndCapture() {

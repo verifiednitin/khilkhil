@@ -62,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,6 +96,7 @@ import com.nitinindore99.balram.gemini.ContentGuardrails
 import com.nitinindore99.balram.gemini.GeminiLiveClient
 import com.nitinindore99.balram.gemini.GeminiLiveProtocol
 import com.nitinindore99.balram.gemini.ParentSettingsStore
+import com.nitinindore99.balram.gemini.RamjiQuestionEngine
 import com.nitinindore99.balram.renderer.LordRamRenderer
 import com.nitinindore99.balram.renderer.RamjiIdolStage
 import com.nitinindore99.balram.stories.HindiStories
@@ -110,15 +112,15 @@ private enum class ActiveScreen { HOME, STORIES }
 private enum class LiveMode { NONE, VOICE, CAMERA }
 
 private val RamjiColorScheme = lightColorScheme(
-    primary = Color(0xFFD97706),
+    primary = Color(0xFFE67E22),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFDF9B),
+    primaryContainer = Color(0xFFFFE5A3),
     onPrimaryContainer = Color(0xFF4A2105),
-    secondary = Color(0xFFC2410C),
+    secondary = Color(0xFFD35400),
     onSecondary = Color.White,
-    background = Color(0xFF9E691F),
+    background = Color(0xFFF3B86B),
     onBackground = Color(0xFF3E200B),
-    surface = Color(0xFFFFFDF7),
+    surface = Color(0xFFFFFBF2),
     onSurface = Color(0xFF3E200B),
 )
 
@@ -208,6 +210,12 @@ private fun RamjiApp(activity: MainActivity) {
     var storyAutoPlay by remember { mutableStateOf(false) }
     var lastRandomStoryId by remember { mutableStateOf<String?>(null) }
     var lastAskedQuestionText by remember { mutableStateOf<String?>(null) }
+    val askedQuestionsHistory = remember { mutableStateListOf<String>() }
+
+    var lastQuestionAskedAtMs by remember { mutableLongStateOf(0L) }
+    var lastUserReplyAtMs by remember { mutableLongStateOf(0L) }
+    var lastOwnAudioEndedAtMs by remember { mutableLongStateOf(0L) }
+    var welcomePhase by remember { mutableIntStateOf(0) } // 0=pending 2s, 1=greet sent, 2=done
 
     var lastToolHandledAtMs by remember { mutableLongStateOf(0L) }
     var lastHandledTranscript by remember { mutableStateOf("") }
@@ -231,6 +239,17 @@ private fun RamjiApp(activity: MainActivity) {
     var transientMood by remember { mutableStateOf<LordRamRenderer.Mood?>(null) }
     var offlineChimeEnergy by remember { mutableFloatStateOf(0f) }
     var reactionNonce by remember { mutableIntStateOf(0) }
+
+    // Block mic & offline speech whenever Ramji speaks/sings (+1.1s echo guard) so he never hears himself
+    LaunchedEffect(ttsSpeaking, isDancing, liveState) {
+        if (ttsSpeaking || isDancing || liveState == GeminiLiveClient.ConnectionState.SPEAKING) {
+            geminiClient.blockMicFor(1200L)
+            offlineSpeech.stopListening()
+        } else {
+            lastOwnAudioEndedAtMs = System.currentTimeMillis()
+            geminiClient.blockMicFor(1100L)
+        }
+    }
 
     // Live network connectivity observer so offline mode never crashes & shows a gentle Hindi banner
     DisposableEffect(context) {
@@ -319,14 +338,26 @@ private fun RamjiApp(activity: MainActivity) {
 
     fun askNextConfiguredQuestion() {
         if (dailyLimitReached) return
-        val qText = settingsStore.pickRandomConfiguredQuestion(excludeText = lastAskedQuestionText)
+        val pool = settingsSnapshot.customQuestions.ifEmpty {
+            RamjiQuestionEngine.questions.map { it.hindiText }
+        }
+        val unseen = pool.filter { it !in askedQuestionsHistory && it != lastAskedQuestionText }
+        val candidates = if (unseen.isNotEmpty()) {
+            unseen
+        } else {
+            askedQuestionsHistory.clear()
+            pool.filter { it != lastAskedQuestionText }.ifEmpty { pool }
+        }
+        val qText = candidates.random()
         lastAskedQuestionText = qText
+        askedQuestionsHistory.add(qText)
+        lastQuestionAskedAtMs = System.currentTimeMillis()
         if (liveMode != LiveMode.NONE &&
             isOnline &&
             (liveState == GeminiLiveClient.ConnectionState.LISTENING ||
                 liveState == GeminiLiveClient.ConnectionState.SPEAKING)
         ) {
-            val addressed = personalizeHindi("कृपया अत्यंत सरल, विनम्र हिंदी में यह प्रश्न पूछें और फिर ध्यान से सुनें: '$qText'")
+            val addressed = personalizeHindi("कृपया अत्यंत सरल, विनम्र हिंदी में केवल यह एक प्रश्न पूछें और फिर कम से कम 10 सेकंड चुप रहकर ध्यान से सुनें: '$qText'")
             geminiClient.sendTextPrompt(addressed)
         } else {
             triggerLocalPlay(
@@ -403,25 +434,17 @@ private fun RamjiApp(activity: MainActivity) {
         val targetMode = if (camGranted && cameraActive) LiveMode.CAMERA else LiveMode.VOICE
         liveMode = targetMode
 
-        val starterQ = settingsStore.pickRandomConfiguredQuestion(excludeText = lastAskedQuestionText)
-        lastAskedQuestionText = starterQ
-
         val sysInstr = GeminiLiveProtocol.buildRamjiSystemInstruction(
             userName = settingsSnapshot.userName,
             customQuestions = settingsSnapshot.customQuestions,
         )
-        val userNamePrefix = if (settingsSnapshot.userName.isNotBlank()) "${settingsSnapshot.userName}, " else ""
-        val opening = customOpeningPrompt ?: if (targetMode == LiveMode.CAMERA) {
-            "सरल, विनम्र हिंदी में वीडियो कॉल की तरह स्वागत करो: '${userNamePrefix}नमस्ते! मैं आपका स्नेही बाल राम हूँ — आपसे मिलकर बहुत प्रसन्नता हुई! $starterQ' फिर ध्यान से सुनो।"
-        } else {
-            "सरल, विनम्र हिंदी में स्वागत करो: '${userNamePrefix}नमस्ते! मैं बाल राम हूँ। $starterQ' फिर ध्यान से सुनो।"
-        }
+        // Never blurt out a random question immediately upon connecting; welcome sequencer handles intro after 2s.
         geminiClient.connect(
             apiKey = key,
             voiceName = settingsSnapshot.selectedVoice,
             modelName = settingsSnapshot.selectedModel,
             systemInstruction = sysInstr,
-            openingPrompt = opening,
+            openingPrompt = customOpeningPrompt,
         )
     }
 
@@ -637,15 +660,21 @@ private fun RamjiApp(activity: MainActivity) {
         }
     }
 
-    // Strict input moderation & voice backup routing on Gemini transcript
+    // Strict input moderation & voice backup routing on Gemini transcript (never on self-echo)
     LaunchedEffect(userTranscript) {
         val text = userTranscript.trim()
         if (text.isBlank() || text == lastHandledTranscript) return@LaunchedEffect
-        lastHandledTranscript = text
 
-        if (liveState == GeminiLiveClient.ConnectionState.SPEAKING || ttsSpeaking) {
+        val now = System.currentTimeMillis()
+        if (liveState == GeminiLiveClient.ConnectionState.SPEAKING ||
+            ttsSpeaking ||
+            isDancing ||
+            (now - lastOwnAudioEndedAtMs) < 1100L
+        ) {
             return@LaunchedEffect
         }
+        lastHandledTranscript = text
+        lastUserReplyAtMs = now
 
         if (ContentGuardrails.isDisallowedTopic(text)) {
             geminiClient.sendTextPrompt(
@@ -654,7 +683,7 @@ private fun RamjiApp(activity: MainActivity) {
             return@LaunchedEffect
         }
 
-        if (System.currentTimeMillis() - lastToolHandledAtMs < 2500L) return@LaunchedEffect
+        if (now - lastToolHandledAtMs < 2500L) return@LaunchedEffect
 
         when (VoiceCommandRouter.classifyOfflineHindiCommand(text)) {
             OfflineVoiceCommand.DANCE -> startDevotionalDance()
@@ -679,7 +708,7 @@ private fun RamjiApp(activity: MainActivity) {
         }
     }
 
-    // Offline hands-free Hindi speech listener when offline, key absent, or Live paused
+    // Offline hands-free Hindi speech listener (paused + 1.2s cooldown when Ramji speaks so he never hears himself)
     LaunchedEffect(
         activeScreen,
         liveMode,
@@ -706,12 +735,17 @@ private fun RamjiApp(activity: MainActivity) {
             !dailyLimitReached &&
             offlineSpeech.isAvailable
         ) {
-            delay(900L)
+            delay(1200L)
             offlineSpeech.startListening(
                 onResultText = { spoken ->
-                    if (ttsSpeaking || liveState == GeminiLiveClient.ConnectionState.SPEAKING) {
+                    val now = System.currentTimeMillis()
+                    if (ttsSpeaking || isDancing ||
+                        liveState == GeminiLiveClient.ConnectionState.SPEAKING ||
+                        (now - lastOwnAudioEndedAtMs) < 1100L
+                    ) {
                         return@startListening
                     }
+                    lastUserReplyAtMs = now
                     if (ContentGuardrails.isDisallowedTopic(spoken)) {
                         triggerLocalPlay(
                             mood = LordRamRenderer.Mood.BLESSING,
@@ -778,31 +812,108 @@ private fun RamjiApp(activity: MainActivity) {
         }
     }
 
-    // Quiet-moment random question asking (from configured Settings questions list)
+    // Welcome sequence: Wait 2s on open -> greet as Ramlala -> wait 7s for reply -> ask 1 question if no reply
     LaunchedEffect(
         activeScreen,
+        welcomePhase,
+        showParentSettings,
+        showAboutDialog,
+        showPermissionDialog,
+        showNeedKeyDialog,
+        dailyLimitReached,
+        liveMode,
+        liveState,
+    ) {
+        if (activeScreen != ActiveScreen.HOME ||
+            showParentSettings ||
+            showAboutDialog ||
+            showPermissionDialog ||
+            showNeedKeyDialog ||
+            dailyLimitReached
+        ) {
+            return@LaunchedEffect
+        }
+        if (welcomePhase == 0) {
+            delay(RamjiAppConfig.WELCOME_INITIAL_DELAY_MS)
+            // Only start welcome if no user speech happened yet
+            if (welcomePhase == 0 && lastUserReplyAtMs == 0L) {
+                if (liveMode != LiveMode.NONE && liveState == GeminiLiveClient.ConnectionState.LISTENING) {
+                    geminiClient.sendTextPrompt(
+                        "बहुत प्यार से मुस्कुराते हुए ठीक यही स्वागत व परिचय बोलो (अभी कोई अतिरिक्त सवाल मत जोड़ना): '${RamjiAppConfig.WELCOME_INTRO_LINE}'"
+                    )
+                    welcomePhase = 1
+                } else if (!hasApiKey || !isOnline) {
+                    triggerLocalPlay(
+                        mood = LordRamRenderer.Mood.SPEAKING,
+                        message = RamjiAppConfig.WELCOME_INTRO_LINE,
+                        playChime = false,
+                        speakLine = true,
+                    )
+                    welcomePhase = 1
+                }
+            }
+        } else if (welcomePhase == 1) {
+            // Wait until welcome greeting finishes playing, then wait 7 seconds for child's reply
+            while (ttsSpeaking || liveState == GeminiLiveClient.ConnectionState.SPEAKING) {
+                delay(200L)
+            }
+            val introFinishedAtMs = System.currentTimeMillis()
+            delay(RamjiAppConfig.WELCOME_FOLLOWUP_WAIT_MS)
+            if (welcomePhase == 1 &&
+                lastUserReplyAtMs < introFinishedAtMs &&
+                !ttsSpeaking &&
+                liveState != GeminiLiveClient.ConnectionState.SPEAKING &&
+                !isDancing
+            ) {
+                welcomePhase = 2
+                askNextConfiguredQuestion()
+            } else if (lastUserReplyAtMs >= introFinishedAtMs) {
+                welcomePhase = 2
+            }
+        }
+    }
+
+    // Strict question pacing: after 1 question, wait >=10s for reply and leave >=60s between unprompted questions
+    LaunchedEffect(
+        activeScreen,
+        welcomePhase,
         liveState,
         lastActivityAtMs,
         showParentSettings,
         showAboutDialog,
         isDancing,
         dailyLimitReached,
+        ttsSpeaking,
     ) {
         if (activeScreen == ActiveScreen.HOME &&
+            welcomePhase == 2 &&
             !showParentSettings &&
             !showAboutDialog &&
             !isDancing &&
+            !ttsSpeaking &&
             !dailyLimitReached &&
             liveMode != LiveMode.NONE &&
             liveState == GeminiLiveClient.ConnectionState.LISTENING
         ) {
-            delay(RamjiAppConfig.QUIET_QUESTION_INTERVAL_MS)
-            val quietForMs = System.currentTimeMillis() - geminiClient.lastActivityAtMs.value
-            if (quietForMs >= 15_000L &&
-                liveMode != LiveMode.NONE &&
-                geminiClient.state.value == GeminiLiveClient.ConnectionState.LISTENING
-            ) {
-                askNextConfiguredQuestion()
+            while (isActive) {
+                delay(1500L)
+                val now = System.currentTimeMillis()
+                val sinceQuestionMs = now - lastQuestionAskedAtMs
+                val sinceReplyMs = now - lastUserReplyAtMs
+                val sinceActivityMs = now - geminiClient.lastActivityAtMs.value
+                val sinceOwnSpeechMs = now - lastOwnAudioEndedAtMs
+                if (sinceQuestionMs >= RamjiAppConfig.QUIET_QUESTION_INTERVAL_MS &&
+                    sinceReplyMs >= RamjiAppConfig.ANSWER_WAIT_MIN_MS &&
+                    sinceActivityMs >= RamjiAppConfig.ANSWER_WAIT_MIN_MS &&
+                    sinceOwnSpeechMs >= 2000L &&
+                    liveMode != LiveMode.NONE &&
+                    geminiClient.state.value == GeminiLiveClient.ConnectionState.LISTENING &&
+                    !ttsSpeaking &&
+                    !isDancing
+                ) {
+                    askNextConfiguredQuestion()
+                    break
+                }
             }
         }
     }
@@ -884,6 +995,11 @@ private fun RamjiApp(activity: MainActivity) {
                 )
 
                 // Corner camera preview PiP (shows whenever camera permission is granted & active)
+                val pipBorderColor = if (ttsSpeaking || liveState == GeminiLiveClient.ConnectionState.SPEAKING || isDancing) {
+                    Color(0xFFFFD54F) // radiant gold when Ramji speaks or dances
+                } else {
+                    Color(0xFF6EE7B7) // playful emerald glow when listening gently to child
+                }
                 AnimatedVisibility(
                     visible = camGranted && cameraActive && !dailyLimitReached,
                     enter = fadeIn() + scaleIn(),
@@ -894,10 +1010,10 @@ private fun RamjiApp(activity: MainActivity) {
                         .padding(top = 12.dp, end = 12.dp),
                 ) {
                     Card(
-                        modifier = Modifier.size(width = 92.dp, height = 124.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(2.dp, Color(0xFFFFD54F)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                        modifier = Modifier.size(width = 94.dp, height = 126.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        border = BorderStroke(3.dp, pipBorderColor),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                     ) {
                         CameraPreviewBox(
                             onFrameJpeg = { jpeg -> geminiClient.sendCameraFrame(jpeg) },
@@ -908,25 +1024,25 @@ private fun RamjiApp(activity: MainActivity) {
                     }
                 }
 
-                // Button 1 of 2: Small discreet Settings button (math-gated)
+                // Button 1 of 2: Discreet warm rounded Settings button (math-gated)
                 IconButton(
                     onClick = { openParentSettingsByVoice() },
                     modifier = Modifier
                         .safeDrawingPadding()
                         .align(Alignment.TopStart)
                         .padding(start = 12.dp, top = 12.dp)
-                        .size(42.dp)
-                        .background(Color(0x662B1604), CircleShape),
+                        .size(44.dp)
+                        .background(Color(0x733A1E06), CircleShape),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Settings,
                         contentDescription = settingsCd,
-                        tint = Color(0xFFFFF3CC),
-                        modifier = Modifier.size(21.dp),
+                        tint = Color(0xFFFFF5CC),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
 
-                // Button 2 of 2: Small discreet Front/Back Camera Switch button
+                // Button 2 of 2: Discreet warm Front/Back Camera Switch button
                 IconButton(
                     onClick = {
                         if (!camGranted) {
@@ -944,17 +1060,17 @@ private fun RamjiApp(activity: MainActivity) {
                         .safeDrawingPadding()
                         .align(Alignment.TopEnd)
                         .padding(
-                            top = if (camGranted && cameraActive && !dailyLimitReached) 142.dp else 12.dp,
+                            top = if (camGranted && cameraActive && !dailyLimitReached) 146.dp else 12.dp,
                             end = 12.dp,
                         )
-                        .size(40.dp)
-                        .background(Color(0x732B1604), CircleShape),
+                        .size(42.dp)
+                        .background(Color(0x7A3A1E06), CircleShape),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Cameraswitch,
                         contentDescription = switchCameraCd,
-                        tint = Color(0xFFFFF3CC),
-                        modifier = Modifier.size(20.dp),
+                        tint = Color(0xFFFFF5CC),
+                        modifier = Modifier.size(21.dp),
                     )
                 }
 

@@ -317,19 +317,28 @@ class BalRamUnitTests {
         assertEquals("HeadTouch", midReturnFrame.prevClip)
         assertTrue(midReturnFrame.crossFadeAlpha in 0.01f..0.99f)
 
-        // Advance past remaining 0.35s crossfade
-        repeat(10) {
+        // Advance past remaining 0.42s crossfade
+        repeat(12) {
             controller.step(0.04f, 0f, durations)
         }
         val settledFrame = controller.step(0.04f, 0f, durations)
         assertEquals("Idle", settledFrame.currentClip)
         assertNull(settledFrame.prevClip)
 
-        // Verify Feet tap resolves FootTouch and Hands tap resolves Clap (matching rotating reactions)
+        // Verify Feet tap resolves FootTouch and ignores extra taps while active
         controller.triggerTouchTap(normX = 0.5f, normY = 0.72f, aspect = 0.45f)
         val feetFrame = controller.step(0.02f, 0f, durations)
         assertEquals("FootTouch", feetFrame.currentClip)
 
+        // Extra tap mid-reaction must be ignored until FootTouch finishes
+        controller.triggerTouchTap(normX = 0.15f, normY = 0.56f, aspect = 0.45f)
+        val stillFeetFrame = controller.step(0.02f, 0f, durations)
+        assertEquals("FootTouch", stillFeetFrame.currentClip)
+
+        // Advance past FootTouch (2.0s) and crossfade (0.42s) back to Idle before tapping Hands
+        repeat(65) {
+            controller.step(0.04f, 0f, durations)
+        }
         val handZone = controller.triggerTouchTap(normX = 0.15f, normY = 0.56f, aspect = 0.45f)
         assertEquals(LordRamRenderer.TouchZone.BOW_HAND, handZone)
         val armFrame = controller.step(0.02f, 0f, durations)
@@ -426,5 +435,28 @@ class BalRamUnitTests {
         val decls = setupObj.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations")
         val names = (0 until decls.length()).map { decls.getJSONObject(it).getString("name") }
         assertTrue(names.contains("start_devotional_dance"))
+    }
+
+    @Test
+    fun `welcome cadence, question cooldowns, crossfade timing, and studio logo asset match v2 rules`() {
+        assertEquals("हेलो दोस्तों, मैं हु रामलला, आपका प्यारा दोस्त", RamjiAppConfig.WELCOME_INTRO_LINE)
+        assertEquals(2_000L, RamjiAppConfig.WELCOME_INITIAL_DELAY_MS)
+        assertEquals(7_000L, RamjiAppConfig.WELCOME_FOLLOWUP_WAIT_MS)
+        assertEquals(10_000L, RamjiAppConfig.ANSWER_WAIT_MIN_MS)
+        assertEquals(60_000L, RamjiAppConfig.QUIET_QUESTION_INTERVAL_MS)
+
+        assertTrue(
+            "Crossfade should stay within 0.30..0.50 s",
+            BabyRamStageController.CROSSFADE_DURATION_SEC in 0.30f..0.50f,
+        )
+        assertEquals(0.42f, BabyRamStageController.CROSSFADE_DURATION_SEC, 0.001f)
+
+        val logoCandidates = listOf(
+            java.io.File("src/main/res/drawable-nodpi/ramji_logo_fg.png"),
+            java.io.File("app/src/main/res/drawable-nodpi/ramji_logo_fg.png"),
+        )
+        val logoFile = logoCandidates.firstOrNull { it.exists() }
+        assertNotNull("Expected bespoke 3D studio logo drawable ramji_logo_fg.png", logoFile)
+        assertTrue("Expected non-trivial logo image size > 20 KB", logoFile!!.length() > 20_000L)
     }
 }

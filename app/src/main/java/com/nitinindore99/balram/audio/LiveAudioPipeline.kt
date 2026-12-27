@@ -75,12 +75,18 @@ class LiveAudioPipeline {
         val durationMs = (pcmBytes.size / 48L).coerceAtLeast(25L)
         val now = System.currentTimeMillis()
         val baseEnd = maxOf(now, playbackBusyUntilMs)
-        playbackBusyUntilMs = baseEnd + durationMs + 140L
+        // Hold echo guard 1100ms after last speaker sample so room acoustics cannot re-trigger mic
+        playbackBusyUntilMs = baseEnd + durationMs + 1100L
         synchronized(playerLock) {
             if (player == null) startPlayback()
             player?.write(pcmBytes, 0, pcmBytes.size)
         }
         return computePcm16Rms(pcmBytes)
+    }
+
+    fun markExternalPlayback(durationMs: Long) {
+        val until = System.currentTimeMillis() + durationMs.coerceAtLeast(400L)
+        playbackBusyUntilMs = maxOf(playbackBusyUntilMs, until)
     }
 
     fun isSpeakerBusy(): Boolean = System.currentTimeMillis() < playbackBusyUntilMs
