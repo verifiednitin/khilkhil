@@ -761,25 +761,25 @@ private class FilamentStageHolder(
 
         engine = Engine.create()
         uiHelper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK).apply {
-            isOpaque = false
+            isOpaque = true
         }
 
         val initAspect = (initialWidthPx.toFloat() / initialHeightPx.toFloat().coerceAtLeast(1f))
             .coerceAtLeast(0.3f)
-        val initCamZ = max(6.2f, 3.8f / initAspect)
+        val initCamZ = max(5.6f, 3.55f / initAspect)
         val manipulator = Manipulator.Builder()
-            .targetPosition(0f, 1.20f, 0f)
-            .orbitHomePosition(0f, 1.35f, initCamZ)
+            .targetPosition(0f, 1.04f, 0f)
+            .orbitHomePosition(0f, 2.25f, initCamZ)
             .orbitSpeed(0f, 0f)
             .fovDirection(Manipulator.Fov.VERTICAL)
-            .fovDegrees(30f)
-            .farPlane(50f)
+            .fovDegrees(32f)
+            .farPlane(28f)
             .panning(false)
             .viewport(initialWidthPx, initialHeightPx)
             .build(Manipulator.Mode.ORBIT)
 
         textureView = TextureView(context).apply {
-            isOpaque = false
+            isOpaque = true
         }
 
         modelViewer = ModelViewer(
@@ -788,60 +788,42 @@ private class FilamentStageHolder(
             uiHelper = uiHelper,
             manipulator = manipulator,
         ).apply {
-            cameraFocalLength = 44.7846f
-            cameraNear = 0.1f
-            cameraFar = 50f
-            view.blendMode = View.BlendMode.TRANSLUCENT
+            cameraFocalLength = 42.0f
+            cameraNear = 0.25f
+            cameraFar = 28f
+            view.blendMode = View.BlendMode.OPAQUE
             view.isPostProcessingEnabled = true
             view.renderQuality = View.RenderQuality().apply {
-                hdrColorBuffer = View.QualityLevel.HIGH
+                hdrColorBuffer = View.QualityLevel.MEDIUM
             }
             view.setShadowingEnabled(true)
-            view.setShadowType(View.ShadowType.DPCF)
-            view.softShadowOptions = View.SoftShadowOptions().apply {
-                penumbraScale = 1.6f
-                penumbraRatioScale = 1.8f
-            }
+            view.setShadowType(View.ShadowType.PCF)
             view.multiSampleAntiAliasingOptions = View.MultiSampleAntiAliasingOptions().apply {
-                enabled = true
-                sampleCount = 4
+                enabled = false
             }
             view.antiAliasing = View.AntiAliasing.FXAA
-            view.dithering = View.Dithering.TEMPORAL
+            view.dithering = View.Dithering.NONE
             view.ambientOcclusionOptions = View.AmbientOcclusionOptions().apply {
-                enabled = true
-                aoType = View.AmbientOcclusionOptions.AmbientOcclusionType.SAO
-                quality = View.QualityLevel.HIGH
-                upsampling = View.QualityLevel.HIGH
-                lowPassFilter = View.QualityLevel.MEDIUM
-                radius = 0.30f
-                intensity = 1.18f
-                power = 1.25f
-                bias = 0.0005f
+                enabled = false
             }
             view.bloomOptions = View.BloomOptions().apply {
-                enabled = true
-                strength = 0.16f
-                highlight = 1000f
-                threshold = true
-                quality = View.QualityLevel.MEDIUM
-                levels = 5
+                enabled = false
             }
             colorGrading = ColorGrading.Builder()
-                .quality(ColorGrading.QualityLevel.HIGH)
+                .quality(ColorGrading.QualityLevel.MEDIUM)
                 .toneMapper(ToneMapper.ACES())
-                .contrast(1.06f)
-                .vibrance(1.08f)
-                .saturation(1.04f)
+                .contrast(1.04f)
+                .vibrance(1.06f)
+                .saturation(1.03f)
                 .build(engine).also { cg ->
                     view.colorGrading = cg
                 }
             renderer.clearOptions = renderer.clearOptions.apply {
                 clear = true
-                clearColor[0] = 0f
-                clearColor[1] = 0f
-                clearColor[2] = 0f
-                clearColor[3] = 0f
+                clearColor[0] = 0.95f
+                clearColor[1] = 0.78f
+                clearColor[2] = 0.52f
+                clearColor[3] = 1.0f
             }
         }
 
@@ -885,8 +867,11 @@ private class FilamentStageHolder(
                     if (rm.hasComponent(entity)) {
                         val inst = rm.getInstance(entity)
                         if (inst != 0) {
+                            // Environment receives Bal Ram's shadow on the lotus floor without casting
+                            // sky-dome shadows across the shadow map frustum (prevents shadow flicker).
                             rm.setReceiveShadows(inst, true)
-                            rm.setCastShadows(inst, true)
+                            rm.setCastShadows(inst, false)
+                            rm.setScreenSpaceContactShadows(inst, false)
                         }
                     }
                 }
@@ -935,7 +920,8 @@ private class FilamentStageHolder(
             val targetHeightMeters = 2.02f
             characterBaseScale = targetHeightMeters / height
             characterBaseTx = -cx
-            characterBaseTy = -minY
+            // Stand soles cleanly on the marble dais & soft contact shadow (dais top at y = -0.0036)
+            characterBaseTy = -minY + 0.001f
             characterBaseTz = -cz
 
             val rm = engine.renderableManager
@@ -944,8 +930,8 @@ private class FilamentStageHolder(
                     val inst = rm.getInstance(entity)
                     if (inst != 0) {
                         rm.setCastShadows(inst, true)
-                        rm.setReceiveShadows(inst, true)
-                        rm.setScreenSpaceContactShadows(inst, true)
+                        rm.setReceiveShadows(inst, false)
+                        rm.setScreenSpaceContactShadows(inst, false)
                     }
                 }
             }
@@ -1122,29 +1108,8 @@ private class FilamentStageHolder(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun installTouchAndSurfaceListeners() {
-        // Touch reactions & camera panning are intentionally disabled: dance/chat are voice-driven only.
+        // Touch reactions & camera panning remain disabled; keep ModelViewer's SurfaceTextureListener intact.
         textureView.setOnTouchListener(null)
-
-        val existingListener = textureView.surfaceTextureListener
-        if (existingListener != null) {
-            textureView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                override fun onSurfaceTextureAvailable(surface: SurfaceTexture, w: Int, h: Int) {
-                    textureView.isOpaque = false
-                    existingListener.onSurfaceTextureAvailable(surface, w, h)
-                }
-
-                override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, w: Int, h: Int) {
-                    existingListener.onSurfaceTextureSizeChanged(surface, w, h)
-                }
-
-                override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean =
-                    existingListener.onSurfaceTextureDestroyed(surface)
-
-                override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
-                    existingListener.onSurfaceTextureUpdated(surface)
-                }
-            }
-        }
     }
 
     companion object {
@@ -1184,14 +1149,14 @@ private class FilamentStageHolder(
                 val warmDir = Colors.toLinear(
                     Colors.RgbType.SRGB,
                     1.0f,
-                    0xF0 / 255f,
-                    0xCE / 255f,
+                    0xF2 / 255f,
+                    0xD6 / 255f,
                 )
                 lm.setColor(lightInst, warmDir[0], warmDir[1], warmDir[2])
-                lm.setIntensity(lightInst, 96_000f)
+                lm.setIntensity(lightInst, 98_000f)
                 val dx = -0.34f
-                val dy = -0.58f
-                val dz = -0.74f
+                val dy = -0.68f
+                val dz = -0.65f
                 val len = sqrt(dx * dx + dy * dy + dz * dz)
                 lm.setDirection(lightInst, dx / len, dy / len, dz / len)
                 lm.setShadowCaster(lightInst, true)
