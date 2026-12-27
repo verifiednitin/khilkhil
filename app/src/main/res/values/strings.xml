@@ -24,14 +24,14 @@
     <string name="status_need_perms">Tap Start Live to allow Mic &amp; Front Camera for Ramji</string>
 
     <!-- Modern Spoken Hindi Greetings -->
-    <string name="greet_default">अरे बेटा, नमस्ते! मैं आपका दोस्त रामजी हूँ — मुझसे बात करो, अपना खिलौना दिखाओ या बोलो “कहानी सुनाओ”!</string>
-    <string name="greet_crown">सदा खुश रहो बेटा! हमेशा सच बोलो, हिम्मत रखो और मुस्कुराते रहो।</string>
-    <string name="greet_giggle">हाहा! हँसने से मज़ा दोगुना हो जाता है ना बेटा? चलो फिर से हँसें!</string>
-    <string name="greet_bow">छोटी-छोटी कोशिश से ही बड़े काम बनते हैं बेटा — शाबाश!</string>
+    <string name="greet_default">नमस्ते! मैं आपका स्नेही बाल राम हूँ — मुझसे हिंदी में बात करें, स्पर्श करें या बोलें “कहानी सुनाओ”!</string>
+    <string name="greet_crown">सदा खुश रहो! हमेशा सच बोलो, धैर्य रखो और मुस्कुराते रहो।</string>
+    <string name="greet_giggle">हाहाहा! हँसने से आनंद दोगुना हो जाता है ना? आइए फिर से मुस्कुराएँ!</string>
+    <string name="greet_bow">छोटी-छोटी अच्छी आदतों से ही जीवन सुंदर बनता है — शाबाश!</string>
 
     <!-- Stories -->
-    <string name="stories_title">बच्चों की कहानियाँ</string>
-    <string name="stories_subtitle">बोलो “कहानी सुनाओ” या कोई भी मज़ेदार कहानी चुनो</string>
+    <string name="stories_title">रामायण व बच्चों की कहानियाँ</string>
+    <string name="stories_subtitle">बोलें “कहानी सुनाओ” या कोई भी प्यारी कथा चुनें</string>
     <string name="story_page_indicator">पन्ना %1$d / %2$d</string>
     <string name="story_moral_label">आज की सीख</string>
     <string name="btn_read_aloud">सुनाओ</string>
@@ -42,26 +42,42 @@
     <string name="btn_discuss_with_ram">रामजी से बात करें</string>
 
     <!-- Parent Gate & Settings -->
-    <string name="parent_settings_title">Parent Settings</string>
-    <string name="parent_gate_title">सिर्फ़ मम्मी-पापा के लिए</string>
-    <string name="parent_gate_prompt">आगे बढ़ने के लिए हल करें: %1$d + %2$d = ?</string>
-    <string name="parent_gate_answer_hint">उत्तर लिखें</string>
-    <string name="parent_gate_wrong">अरे! इसे मम्मी या पापा से हल करवाओ।</string>
+    <string name="parent_settings_title">Settings</string>
+    <string name="parent_gate_title">Settings Access Gate</string>
+    <string name="parent_gate_prompt">Solve to continue: %1$d × %2$d = ?</string>
+    <string name="parent_gate_answer_hint">Enter answer</string>
+    <string name="parent_gate_wrong">Incorrect answer. Please try again.</string>
+    <string name="parent_gate_lockout">3 incorrect attempts. Please wait %1$d seconds.</string>
+    <string name="user_name_label">User Name</string>
+    <string name="user_name_hint">How Ramji should address the user</string>
+    <string name="voice_speed_label">Voice Speed (%1$.2fx)</string>
+    <string name="devotional_music_label">Devotional Dance Music</string>
+    <string name="daily_limit_label">Daily Time Limit</string>
+    <string name="daily_limit_off">No Limit</string>
+    <string name="daily_limit_mins">%1$d min</string>
+    <string name="daily_usage_today">Used today: %1$d min</string>
+    <string name="custom_questions_label">Custom Questions (%1$d)</string>
+    <string name="new_question_hint">Add a Hindi question for Ramji</string>
+    <string name="model_choice_label">Gemini Live Model</string>
+    <string name="screen_pinning_title">Android Screen Pinning Guide</string>
+    <string name="screen_pinning_steps">To lock user inside Ramji: Open phone Settings > Security > App Pinning (turn ON), open Recent Apps, tap the Ramji icon above the preview and choose Pin.</string>
     <string name="gemini_key_label">Gemini API Key</string>
     <string name="gemini_key_hint">Paste your Gemini API key (saved locally on device)</string>
     <string name="voice_choice_label">Ramji Voice</string>
     <string name="btn_save">Save</string>
     <string name="btn_clear">Clear</string>
-    <string name="key_saved_toast">Settings saved on device</string>
-    <string name="need_key_title">Add Gemini API Key in Parent Settings</string>
-    <string name="need_key_body">For automatic always-on Live Voice &amp; Front Camera chat, a parent can add a Gemini API key in Parent Settings. Offline 3D play &amp; Hindi stories still work anytime!</string>
-    <string name="btn_open_parent_settings">Parent Settings</string>
+    <string name="key_saved_toast">Settings saved securely on device</string>
+    <string name="need_key_title">Add Gemini API Key in Settings</string>
+    <string name="need_key_body">Live voice &amp; camera conversation uses Gemini Live. Tap the top Settings button to add your API key anytime. Offline 3D touch, dance &amp; Hindi stories still work smoothly!</string>
+    <string name="btn_open_parent_settings">Open Settings</string>
+    <string name="offline_banner_hindi">इंटरनेट बंद है — अभी ऑफ़लाइन मोड में खेल और कहानियाँ चालू हैं</string>
+    <string name="daily_limit_reached_hindi">आज का निर्धारित समय पूरा हो गया है। अब थोड़ा विश्राम करें — कल फिर मिलेंगे! जय श्री राम!</string>
 
     <!-- Permissions -->
     <string name="mic_perm_title">माइक की अनुमति चाहिए</string>
-    <string name="mic_perm_body">ताकि रामजी आपकी बात सुनकर तुरंत जवाब दे सकें।</string>
-    <string name="cam_perm_title">माइक और फ्रंट कैमरा अनुमति</string>
-    <string name="cam_perm_body">ताकि रामजी लाइव आपसे बात कर सकें और आपका खिलौना या मुस्कान देख सकें।</string>
+    <string name="mic_perm_body">ताकि बाल राम आपकी बात सुनकर तुरंत उत्तर दे सकें।</string>
+    <string name="cam_perm_title">माइक और कैमरा अनुमति</string>
+    <string name="cam_perm_body">ताकि बाल राम वीडियो कॉल की तरह आपसे बात कर सकें।</string>
     <string name="btn_allow">चालू करें</string>
     <string name="btn_cancel">रद्द करें</string>
     <string name="btn_open_settings">App Settings</string>
@@ -69,14 +85,15 @@
 
     <!-- About -->
     <string name="about_title">About Ramji</string>
-    <string name="about_desc">An interactive 3D kids companion where Ramji chats in everyday spoken Hindi, asks playful questions, sees via the front camera with Gemini Live, and tells kids-optimized Hindi stories.</string>
+    <string name="about_desc">An interactive 3D Bal Ram video-call companion speaking calm, polite Hindi with Ramayana stories, devotional dance, and real-time voice &amp; camera interaction.</string>
     <string name="about_dev">Developer: Nithin Rajput</string>
     <string name="about_email">Email: nitinindore99@gmail.com</string>
     <string name="about_github">GitHub: nitinindore99</string>
 
     <!-- TalkBack Accessibility -->
-    <string name="cd_bal_ram">Interactive 3D Ramji character. Drag to rotate or tap to talk and play.</string>
+    <string name="cd_bal_ram">Interactive 3D Bal Ram in Ayodhya courtyard. Drag to rotate, tap body zones to react, or double-tap for devotional dance.</string>
     <string name="cd_back">Back</string>
-    <string name="cd_settings">Parent Settings</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_switch_camera">Switch front or back camera</string>
     <string name="cd_about">About Ramji</string>
 </resources>

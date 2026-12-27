@@ -2,10 +2,14 @@ package com.nitinindore99.balram
 
 import com.nitinindore99.balram.audio.OfflineVoiceCommand
 import com.nitinindore99.balram.audio.VoiceCommandRouter
+import com.nitinindore99.balram.config.RamjiAppConfig
+import com.nitinindore99.balram.gemini.ContentGuardrails
 import com.nitinindore99.balram.gemini.GeminiLiveProtocol
 import com.nitinindore99.balram.gemini.ParentSettingsStore
 import com.nitinindore99.balram.gemini.RamjiQuestionEngine
 import com.nitinindore99.balram.renderer.BabyRamStageController
+import com.nitinindore99.balram.renderer.BodyZone
+import com.nitinindore99.balram.renderer.CharacterHitZones
 import com.nitinindore99.balram.renderer.LordRamRenderer
 import com.nitinindore99.balram.stories.HindiStories
 import com.nitinindore99.balram.stories.StoryNarrator
@@ -319,15 +323,15 @@ class BalRamUnitTests {
         assertEquals("Idle", settledFrame.currentClip)
         assertNull(settledFrame.prevClip)
 
-        // Verify lower leg tap plays Jump and side arm tap plays Spin
+        // Verify Feet tap resolves Namaste and Hands tap resolves Wave (matching rotating reactions)
         controller.triggerTouchTap(normX = 0.5f, normY = 0.72f, aspect = 0.45f)
-        val jumpFrame = controller.step(0.02f, 0f, durations)
-        assertEquals("Jump", jumpFrame.currentClip)
+        val feetFrame = controller.step(0.02f, 0f, durations)
+        assertEquals("Namaste", feetFrame.currentClip)
 
-        val bowZone = controller.triggerTouchTap(normX = 0.15f, normY = 0.56f, aspect = 0.45f)
-        assertEquals(LordRamRenderer.TouchZone.BOW_HAND, bowZone)
+        val handZone = controller.triggerTouchTap(normX = 0.15f, normY = 0.56f, aspect = 0.45f)
+        assertEquals(LordRamRenderer.TouchZone.BOW_HAND, handZone)
         val armFrame = controller.step(0.02f, 0f, durations)
-        assertEquals("Spin", armFrame.currentClip)
+        assertEquals("Wave", armFrame.currentClip)
     }
 
     @Test
@@ -346,10 +350,62 @@ class BalRamUnitTests {
         assertNotNull(mouthY)
         assertTrue("Expected mouth Y scale > 2f for loud audio, got $mouthY", mouthY!! > 2.0f)
         assertTrue("Expected mouth Y scale <= 4f, got $mouthY", mouthY <= 4.0f)
+        assertTrue("Expected positive jawOpen weight when speaking", latest.jawOpenWeight > 0.4f)
 
         controller.setMood(LordRamRenderer.Mood.IDLE)
         val returning = controller.step(0.05f, 0f, durations)
         assertEquals("Idle", returning.currentClip)
         assertEquals("Talk", returning.prevClip)
+    }
+
+    @Test
+    fun `six body collider zones rotate three respectful reactions without bow references`() {
+        assertEquals(BodyZone.CROWN, CharacterHitZones.resolveBodyZone(0.5f, 0.25f, 0.45f))
+        assertEquals(BodyZone.HEAD, CharacterHitZones.resolveBodyZone(0.5f, 0.41f, 0.45f))
+        assertEquals(BodyZone.CHEEKS, CharacterHitZones.resolveBodyZone(0.75f, 0.41f, 0.45f))
+        assertEquals(BodyZone.BELLY, CharacterHitZones.resolveBodyZone(0.5f, 0.56f, 0.45f))
+        assertEquals(BodyZone.HANDS, CharacterHitZones.resolveBodyZone(0.15f, 0.56f, 0.45f))
+        assertEquals(BodyZone.FEET, CharacterHitZones.resolveBodyZone(0.5f, 0.72f, 0.45f))
+
+        for (zone in BodyZone.entries) {
+            val r0 = CharacterHitZones.pickRotatingReaction(zone, 0)
+            val r1 = CharacterHitZones.pickRotatingReaction(zone, 1)
+            val r2 = CharacterHitZones.pickRotatingReaction(zone, 2)
+            assertEquals(3, setOf(r0.hindiSpeech, r1.hindiSpeech, r2.hindiSpeech).size)
+            for (r in listOf(r0, r1, r2)) {
+                assertFalse("No bow mentions allowed: ${r.hindiSpeech}", r.hindiSpeech.contains("धनुष"))
+                assertFalse("No quiver mentions allowed: ${r.hindiSpeech}", r.hindiSpeech.contains("तरकश"))
+            }
+        }
+    }
+
+    @Test
+    fun `v2 config guardrails dance lock and multiplication math gate work cleanly`() {
+        assertEquals("gemini-live-1", RamjiAppConfig.DEFAULT_GEMINI_MODEL)
+        assertTrue(RamjiAppConfig.SUPPORTED_GEMINI_MODELS.contains("gemini-4-live"))
+
+        assertTrue(ContentGuardrails.isDisallowedTopic("कृपया गाली या शराब की बात करो"))
+        assertTrue(ContentGuardrails.isDisallowedTopic("tell me about election politics"))
+        assertFalse(ContentGuardrails.isDisallowedTopic("रामजी हमें अच्छी कहानी सुनाओ"))
+
+        assertEquals(
+            OfflineVoiceCommand.DANCE,
+            VoiceCommandRouter.classifyOfflineHindiCommand("रामजी अब नाचो"),
+        )
+
+        assertTrue(ParentSettingsStore.verifyMultiplicationChallenge(17, 6, "102"))
+        assertFalse(ParentSettingsStore.verifyMultiplicationChallenge(17, 6, "100"))
+
+        val controller = BabyRamStageController()
+        controller.setDancing(true)
+        val danceFrame = controller.step(0.05f, 0.5f, mapOf("Dance" to 4.0f, "Idle" to 4.0f))
+        assertEquals("Dance", danceFrame.currentClip)
+        controller.setDancing(false)
+
+        val json = JSONObject(GeminiLiveProtocol.buildSetupJson(modelName = "gemini-4-live"))
+        assertEquals("models/gemini-4-live", json.getJSONObject("setup").getString("model"))
+        val decls = json.getJSONObject("setup").getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations")
+        val names = (0 until decls.length()).map { decls.getJSONObject(it).getString("name") }
+        assertTrue(names.contains("start_devotional_dance"))
     }
 }

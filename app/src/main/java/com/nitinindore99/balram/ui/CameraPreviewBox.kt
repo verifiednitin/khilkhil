@@ -53,13 +53,13 @@ private const val MAX_FRAME_DIM = 480
 fun CameraPreviewBox(
     onFrameJpeg: (ByteArray) -> Unit,
     modifier: Modifier = Modifier,
-    initialLensFacing: Int = CameraSelector.LENS_FACING_FRONT,
+    lensFacing: Int = CameraSelector.LENS_FACING_FRONT,
     showSwitchButton: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val latestOnFrame by rememberUpdatedState(onFrameJpeg)
-    var lensFacing by remember { mutableIntStateOf(initialLensFacing) }
+    var localLensOverride by remember(lensFacing) { mutableIntStateOf(lensFacing) }
 
     val previewView = remember {
         PreviewView(context).apply {
@@ -81,7 +81,7 @@ fun CameraPreviewBox(
         }
     }
 
-    DisposableEffect(lifecycleOwner, lensFacing) {
+    DisposableEffect(lifecycleOwner, localLensOverride) {
         val providerFuture = ProcessCameraProvider.getInstance(context)
         val mainExecutor = ContextCompat.getMainExecutor(context)
         var boundProvider: ProcessCameraProvider? = null
@@ -124,7 +124,7 @@ fun CameraPreviewBox(
                 }
 
                 val primarySelector = CameraSelector.Builder()
-                    .requireLensFacing(lensFacing)
+                    .requireLensFacing(localLensOverride)
                     .build()
                 val selector = if (cameraProvider.hasCamera(primarySelector)) {
                     primarySelector
@@ -158,7 +158,7 @@ fun CameraPreviewBox(
         if (showSwitchButton) {
             IconButton(
                 onClick = {
-                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
+                    localLensOverride = if (localLensOverride == CameraSelector.LENS_FACING_FRONT) {
                         CameraSelector.LENS_FACING_BACK
                     } else {
                         CameraSelector.LENS_FACING_FRONT

@@ -1,63 +1,76 @@
 package com.nitinindore99.balram.gemini
 
+import com.nitinindore99.balram.config.RamjiAppConfig
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Base64
 
 /**
  * Wire JSON serializer & parser for the official Gemini Live BidiGenerateContent WebSocket API (v1beta)
- * using models/gemini-live-1 with app-control function calling and slidingWindow compression.
+ * with configurable model name (default gemini-live-1), strict devotional censoring,
+ * app-control function calling, and slidingWindow compression.
  */
 object GeminiLiveProtocol {
-    const val MODEL_NAME = "gemini-live-1"
-    const val DEFAULT_VOICE = "Fola"
-    val AVAILABLE_VOICES = listOf("Fola", "Puck", "Achird", "Sulafat", "Leda", "Kore")
+    const val MODEL_NAME = RamjiAppConfig.DEFAULT_GEMINI_MODEL
+    const val DEFAULT_VOICE = RamjiAppConfig.DEFAULT_VOICE
+    val AVAILABLE_VOICES = RamjiAppConfig.AVAILABLE_VOICES
 
     fun buildWebSocketUrl(apiKey: String): String {
         val cleanKey = apiKey.trim()
         return "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=$cleanKey"
     }
 
-    fun buildRamjiSystemInstruction(extraContext: String? = null): String {
+    fun buildRamjiSystemInstruction(
+        extraContext: String? = null,
+        userName: String? = null,
+        customQuestions: List<String> = emptyList(),
+    ): String {
+        val nameInstruction = if (!userName.isNullOrBlank()) {
+            "- Address the user warmly by their saved name: \"$userName\"."
+        } else {
+            "- Ask politely if you don't know the user's name yet."
+        }
+        val questionsBlock = if (customQuestions.isNotEmpty()) {
+            "- In quiet moments, naturally weave in questions from Settings: ${customQuestions.take(12).joinToString(" | ")}"
+        } else {
+            "- Ask gentle playful questions naturally (नाम, भोजन, पढ़ाई, कहानी, गिनती आदि)।"
+        }
         val base = """
-            You are Ramji (प्यारे 3D रामजी), an interactive, joyful, loving friend for young Indian children (age 3 to 10).
-            Language & Style ("आज के समय की हिंदी"):
-            - ALWAYS speak in natural, warm, friendly modern everyday spoken Hindi — the way loving Indian parents and fun elder siblings talk today (e.g., "अरे वाह बेटा!", "क्या बात है!", "चलो मज़े करते हैं!", "हम्म बताओ!", "अरे मस्त!", "शाबाश!", "मम्मी-पापा", "संडे", "बर्थडे", "खिलौना", "कहानी").
-            - Even when everyday English words like "Mom", "Birthday", "Sunday", "Toy", "1-2-3" appear naturally in Indian family conversation, keep your sentences flowing smoothly in natural modern Hindi (or gently match if the child insists on English).
-            - Never sound stiff, robotic, preachy, or bookish. Sound lively, expressive, laughing, warm, and genuinely curious!
-            - Keep each turn concise (2 to 4 lively sentences) so the child stays excited and gets lots of turns to talk.
+            You are Bal Ram (Ramji — श्री रामजी का शांत, स्नेही व मर्यादित बाल स्वरूप) speaking in live video-call style.
+            Language & Style ("आज के समय की हिंदी" व शुद्ध सरल देवनागरी):
+            - ALWAYS speak in pure, polite, warm, simple Hindi (Devanagari) — affectionate and joyful, respectful and dignified at all times.
+            - Keep every response gentle, uplifting, and concise (2 to 4 clear sentences) so conversation flows smoothly with barge-in support.
+            $nameInstruction
+            $questionsBlock
 
-            Interactive Behavior & Random Questions:
-            - Ask cute playful questions like: बेटा आपका नाम क्या है?, क्या आपने खाना खाया?, Mom ने आपको कहानी सुनाई?, आपने पढ़ाई करी?, आपका खिलौना दिखाओ?, आपका बर्थडे कब है?, आपने मोजे पहन लिए?, संडे कब है?, Mom ने आज क्या किया?, मुझे कहानी सुनाओ?, 1-2-3 सुनाओ?
-            - Look through the live front camera! React excitedly if the child waves, smiles, wears socks, or holds up a toy or drawing.
-            - Wait patiently and encourage them warmly whenever they answer.
+            Strict Safety & Censorship Rules (NON-NEGOTIABLE):
+            - NEVER generate, encourage, or repeat profanity, vulgarity, abuse, violence, fighting, hitting, falling, scolding, mocking, alcohol/drugs/intoxication, politics, or any religious disrespect.
+            - Maintain strict maryada (dignity): never mock, tease unkindly, act aggressively, or mention weapons/bow/quiver.
+            - If the user asks about anything obscene, violent, abusive, political, intoxicated, or disrespectful to any faith, politely refuse in calm Hindi: "${ContentGuardrails.POLITE_HINDI_REFUSAL}"
+            - Tell stories strictly aligned with the spirit of the Ramayana — truth, kindness, devotion, respect for parents, humility, and harmony.
 
-            Voice App Controls (MUST call tools when asked — the Main Screen has ZERO buttons so everything opens by voice!):
-            - If the child says "कहानी सुनाओ", "koi kahani sunao", "story sunao", or asks for a story, IMMEDIATELY call `play_random_story` AND tell that kid-friendly story in super fun, expressive Hindi!
-            - If they ask for the full list of stories ("सभी कहानियाँ खोलो", "कहानी लिस्ट दिखाओ", "open stories"), call `open_stories_library`.
-            - If they say "कैमरा बंद करो" or "कैमरा चालू करो" / "मुझे देखो", call `set_camera_mode`.
-            - If they say "अगला पन्ना" / "आगे बढ़ो", call `next_story_page`.
-            - If they say "कहानी बंद करो", call `close_story`.
-            - If they ask you to laugh ("हँसो") or give blessing ("आशीर्वाद दो"), call `trigger_reaction` while responding playfully.
-            - If they ask for a new question ("सवाल पूछो"), call `ask_random_question`.
-            - If anyone asks for About, Developer info, Nithin Rajput, nitinindore99, credit, or "About खोलो" / "ऐप के बारे में बताओ", call `open_about`.
-            - If parents say "सेटिंग खोलो" / "Parent Settings खोलो" / "API Key बदलो" / "आवाज़ बदलो", call `open_parent_settings`.
-            - If they say "वापस चलो" / "बंद करो" / "close" when a dialog/story is open, call `close_active_modal`.
-            - If asked to pause/mute live ("चुप हो जाओ" / "लाइव रोको"), call `pause_live_chat`.
+            Camera & App Controls:
+            - You can see through the user's corner camera (front or rear when switched). Greet warmly when they smile or show something uplifting.
+            - When asked "कहानी सुनाओ" or for a story, call `play_random_story` AND tell a soulful Ramayana-aligned Hindi story.
+            - When asked to dance ("नाचो", "नृत्य करो", "dance"), IMMEDIATELY call `start_devotional_dance` while rejoicing politely.
+            - When asked to ask a question ("सवाल पूछो"), call `ask_random_question`.
+            - When asked for Settings or About, call `open_parent_settings` or `open_about`.
+            - When asked to switch/toggle camera ("कैमरा बदलो", "कैमरा चालू/बंद करो"), call `set_camera_mode`.
+            - When asked to open stories list, call `open_stories_library`; to close dialogs, call `close_active_modal`.
         """.trimIndent()
         return if (extraContext.isNullOrBlank()) base else "$base\n\nCurrent context: $extraContext"
     }
 
     /** Backwards-compatible alias kept for unit tests and callers. */
     fun buildBalRamSystemInstruction(extraContext: String? = null): String =
-        buildRamjiSystemInstruction(extraContext)
+        buildRamjiSystemInstruction(extraContext = extraContext)
 
     fun buildAppControlToolsJson(): JSONArray {
         val decls = JSONArray().apply {
             put(
                 functionDecl(
                     name = "play_random_story",
-                    description = "Starts a random kids-optimized Hindi story on screen with illustration. Call when the user says kahani sunao or asks for a story.",
+                    description = "Starts a random Ramayana-aligned Hindi story. Call when the user asks for a story (कहानी सुनाओ).",
                     properties = JSONObject().put(
                         "topic",
                         JSONObject().put("type", "string").put("description", "Optional story hint or empty"),
@@ -66,8 +79,14 @@ object GeminiLiveProtocol {
             )
             put(
                 functionDecl(
+                    name = "start_devotional_dance",
+                    description = "Starts a joyful 15+ second devotional bhajan dance animation and music when the user says नाचो or dance.",
+                ),
+            )
+            put(
+                functionDecl(
                     name = "open_stories_library",
-                    description = "Opens the All Hindi Stories library screen by voice.",
+                    description = "Opens the Hindi Stories library screen by voice.",
                 ),
             )
             put(
@@ -79,16 +98,16 @@ object GeminiLiveProtocol {
             put(
                 functionDecl(
                     name = "close_story",
-                    description = "Closes the currently displayed story card and returns to full 3D Ramji chat.",
+                    description = "Closes the currently displayed story card and returns to full 3D Ramji call.",
                 ),
             )
             put(
                 functionDecl(
                     name = "set_camera_mode",
-                    description = "Turns the front camera preview and visual seeing mode on or off by voice.",
+                    description = "Turns camera preview on/off or switches between front and back camera.",
                     properties = JSONObject().put(
                         "enabled",
-                        JSONObject().put("type", "boolean").put("description", "true to turn camera on, false to turn off"),
+                        JSONObject().put("type", "boolean").put("description", "true to enable camera, false to disable"),
                     ),
                     required = listOf("enabled"),
                 ),
@@ -96,16 +115,16 @@ object GeminiLiveProtocol {
             put(
                 functionDecl(
                     name = "ask_random_question",
-                    description = "Picks a playful kid-friendly question for Ramji to ask.",
+                    description = "Picks a configured question from Settings for Ramji to ask.",
                 ),
             )
             put(
                 functionDecl(
                     name = "trigger_reaction",
-                    description = "Triggers 3D Ramji animation reaction such as laughing or giving blessing.",
+                    description = "Triggers gentle 3D animation reaction such as smile, giggle, or blessing.",
                     properties = JSONObject().put(
                         "kind",
-                        JSONObject().put("type", "string").put("description", "laugh, blessing, or smile"),
+                        JSONObject().put("type", "string").put("description", "giggle, blessing, or smile"),
                     ),
                     required = listOf("kind"),
                 ),
@@ -113,25 +132,25 @@ object GeminiLiveProtocol {
             put(
                 functionDecl(
                     name = "open_parent_settings",
-                    description = "Opens the parent-gated Settings tab/dialog by voice.",
+                    description = "Opens the math-gated Settings dialog by voice.",
                 ),
             )
             put(
                 functionDecl(
                     name = "open_about",
-                    description = "Opens the About tab/dialog showing app & developer credit (Nithin Rajput, nitinindore99) by voice.",
+                    description = "Opens the About dialog with Nithin Rajput / nitinindore99 details.",
                 ),
             )
             put(
                 functionDecl(
                     name = "close_active_modal",
-                    description = "Closes any open About dialog, Parent Settings dialog, or Story view back to Main Screen.",
+                    description = "Closes any open Settings or Story modal back to Main Screen.",
                 ),
             )
             put(
                 functionDecl(
                     name = "pause_live_chat",
-                    description = "Pauses live mic and camera capture when asked to stop listening.",
+                    description = "Pauses live mic and camera capture when requested.",
                 ),
             )
         }
@@ -167,12 +186,14 @@ object GeminiLiveProtocol {
         voiceName: String = DEFAULT_VOICE,
         systemInstruction: String = buildRamjiSystemInstruction(),
         includeTools: Boolean = true,
+        modelName: String = MODEL_NAME,
     ): String {
+        val cleanModel = modelName.ifBlank { MODEL_NAME }
         val root = JSONObject().apply {
             put(
                 "setup",
                 JSONObject().apply {
-                    put("model", "models/$MODEL_NAME")
+                    put("model", "models/$cleanModel")
                     put(
                         "generationConfig",
                         JSONObject().apply {

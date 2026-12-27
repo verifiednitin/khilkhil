@@ -24,14 +24,14 @@
     <string name="status_need_perms">लाइव बात करने के लिए माइक व फ्रंट कैमरा चालू करें</string>
 
     <!-- Modern Spoken Hindi Greetings -->
-    <string name="greet_default">अरे बेटा, नमस्ते! मैं आपका दोस्त रामजी हूँ — मुझसे बात करो, अपना खिलौना दिखाओ या बोलो “कहानी सुनाओ”!</string>
-    <string name="greet_crown">सदा खुश रहो बेटा! हमेशा सच बोलो, हिम्मत रखो और मुस्कुराते रहो।</string>
-    <string name="greet_giggle">हाहा! हँसने से मज़ा दोगुना हो जाता है ना बेटा? चलो फिर से हँसें!</string>
-    <string name="greet_bow">छोटी-छोटी कोशिश से ही बड़े काम बनते हैं बेटा — शाबाश!</string>
+    <string name="greet_default">नमस्ते! मैं आपका स्नेही बाल राम हूँ — मुझसे हिंदी में बात करें, स्पर्श करें या बोलें “कहानी सुनाओ”!</string>
+    <string name="greet_crown">सदा खुश रहो! हमेशा सच बोलो, धैर्य रखो और मुस्कुराते रहो।</string>
+    <string name="greet_giggle">हाहाहा! हँसने से आनंद दोगुना हो जाता है ना? आइए फिर से मुस्कुराएँ!</string>
+    <string name="greet_bow">छोटी-छोटी अच्छी आदतों से ही जीवन सुंदर बनता है — शाबाश!</string>
 
     <!-- Stories -->
-    <string name="stories_title">बच्चों की कहानियाँ</string>
-    <string name="stories_subtitle">बोलो “कहानी सुनाओ” या कोई भी मज़ेदार कहानी चुनो</string>
+    <string name="stories_title">रामायण व बच्चों की कहानियाँ</string>
+    <string name="stories_subtitle">बोलें “कहानी सुनाओ” या कोई भी प्यारी कथा चुनें</string>
     <string name="story_page_indicator">पन्ना %1$d / %2$d</string>
     <string name="story_moral_label">आज की सीख</string>
     <string name="btn_read_aloud">सुनाओ</string>
@@ -42,26 +42,42 @@
     <string name="btn_discuss_with_ram">रामजी से बात करें</string>
 
     <!-- Parent Gate & Settings -->
-    <string name="parent_settings_title">Parent Settings</string>
-    <string name="parent_gate_title">सिर्फ़ मम्मी-पापा के लिए</string>
-    <string name="parent_gate_prompt">आगे बढ़ने के लिए हल करें: %1$d + %2$d = ?</string>
+    <string name="parent_settings_title">सेटिंग्स</string>
+    <string name="parent_gate_title">सेटिंग्स सुरक्षा जाँच</string>
+    <string name="parent_gate_prompt">आगे बढ़ने के लिए गुणा हल करें: %1$d × %2$d = ?</string>
     <string name="parent_gate_answer_hint">उत्तर लिखें</string>
-    <string name="parent_gate_wrong">अरे! इसे मम्मी या पापा से हल करवाओ।</string>
+    <string name="parent_gate_wrong">गलत उत्तर! कृपया सही उत्तर दर्ज करें।</string>
+    <string name="parent_gate_lockout">3 बार गलत उत्तर! कृपया %1$d सेकंड प्रतीक्षा करें।</string>
+    <string name="user_name_label">उपयोगकर्ता का नाम</string>
+    <string name="user_name_hint">रामजी किस नाम से पुकारें</string>
+    <string name="voice_speed_label">आवाज़ की गति (%1$.2fx)</string>
+    <string name="devotional_music_label">भक्ति संगीत</string>
+    <string name="daily_limit_label">रोज़ की समय-सीमा</string>
+    <string name="daily_limit_off">सीमा नहीं</string>
+    <string name="daily_limit_mins">%1$d मिनट</string>
+    <string name="daily_usage_today">आज का उपयोग: %1$d मिनट</string>
+    <string name="custom_questions_label">कस्टम सवाल (%1$d)</string>
+    <string name="new_question_hint">रामजी के लिए नया हिंदी सवाल लिखें</string>
+    <string name="model_choice_label">Gemini Live मॉडल</string>
+    <string name="screen_pinning_title">Android स्क्रीन पिनिंग निर्देश</string>
+    <string name="screen_pinning_steps">ऐप से बाहर जाने से रोकने के लिए: फ़ोन Settings > Security > App Pinning चालू करें, फिर Recent Apps में Ramji आइकन पर टैप कर “Pin” चुनें।</string>
     <string name="gemini_key_label">Gemini API Key</string>
-    <string name="gemini_key_hint">अपनी Gemini API Key डालें (सिर्फ़ इसी फोन में सेव होगी)</string>
+    <string name="gemini_key_hint">अपनी Gemini API Key डालें (केवल इसी फ़ोन में सेव रहेगी)</string>
     <string name="voice_choice_label">रामजी की आवाज़</string>
     <string name="btn_save">सेव करें</string>
     <string name="btn_clear">हटाएं</string>
-    <string name="key_saved_toast">सेटिंग सेव हो गई</string>
-    <string name="need_key_title">Parent Settings में Gemini API Key जोड़ें</string>
-    <string name="need_key_body">हमेशा लाइव बातचीत और फ्रंट कैमरा AI के लिए मम्मी-पापा Parent Settings में Gemini API Key डाल सकते हैं। ऑफ़लाइन 3D खेल और हिंदी कहानियाँ अभी भी चलती हैं!</string>
-    <string name="btn_open_parent_settings">Parent Settings</string>
+    <string name="key_saved_toast">सेटिंग्स फ़ोन में सुरक्षित सेव हो गईं</string>
+    <string name="need_key_title">Settings में Gemini API Key जोड़ें</string>
+    <string name="need_key_body">लाइव वीडियो-कॉल और हिंदी बातचीत के लिए ऊपर Settings बटन दबाकर अपनी Gemini API Key जोड़ें। ऑफ़लाइन 3D खेल, भक्ति नृत्य और कहानियाँ बिना इंटरनेट भी चलेंगी!</string>
+    <string name="btn_open_parent_settings">Settings खोलें</string>
+    <string name="offline_banner_hindi">इंटरनेट बंद है — अभी ऑफ़लाइन मोड में खेल और कहानियाँ चालू हैं</string>
+    <string name="daily_limit_reached_hindi">आज का निर्धारित समय पूरा हो गया है। अब थोड़ा विश्राम करें — कल फिर मिलेंगे! जय श्री राम!</string>
 
     <!-- Permissions -->
     <string name="mic_perm_title">माइक की अनुमति चाहिए</string>
-    <string name="mic_perm_body">ताकि रामजी आपकी बात सुनकर तुरंत जवाब दे सकें।</string>
-    <string name="cam_perm_title">माइक और फ्रंट कैमरा अनुमति</string>
-    <string name="cam_perm_body">ताकि रामजी लाइव आपसे बात कर सकें और आपका खिलौना या मुस्कान देख सकें।</string>
+    <string name="mic_perm_body">ताकि बाल राम आपकी बात सुनकर तुरंत उत्तर दे सकें।</string>
+    <string name="cam_perm_title">माइक और कैमरा अनुमति</string>
+    <string name="cam_perm_body">ताकि बाल राम वीडियो कॉल की तरह आपसे बात कर सकें।</string>
     <string name="btn_allow">चालू करें</string>
     <string name="btn_cancel">रद्द करें</string>
     <string name="btn_open_settings">ऐप सेटिंग्स</string>
@@ -69,14 +85,15 @@
 
     <!-- About -->
     <string name="about_title">रामजी के बारे में</string>
-    <string name="about_desc">बच्चों के लिए 3D इंटरैक्टिव साथी—जहाँ रामजी आज के समय की आसान हिंदी में बात करते हैं, प्यारे सवाल पूछते हैं, फ्रंट कैमरे से देखते हैं और बच्चों की कहानियाँ सुनाते हैं।</string>
+    <string name="about_desc">3D बाल राम के साथ वीडियो कॉल जैसा मर्यादित साथी — शुद्ध सरल हिंदी बातचीत, भक्ति नृत्य, रामायण कथाएँ और लाइव कैमरा इंटरैक्शन।</string>
     <string name="about_dev">डेवलपर: Nithin Rajput</string>
     <string name="about_email">ईमेल: nitinindore99@gmail.com</string>
     <string name="about_github">GitHub: nitinindore99</string>
 
     <!-- TalkBack Accessibility -->
-    <string name="cd_bal_ram">इंटरैक्टिव 3D रामजी। घुमाने के लिए स्लाइड करें या बात करने के लिए टैप करें।</string>
+    <string name="cd_bal_ram">अयोध्या प्रांगण में इंटरैक्टिव 3D बाल राम। घुमाने के लिए स्लाइड करें, प्रतिक्रिया के लिए टैप करें या नृत्य के लिए डबल-टैप करें।</string>
     <string name="cd_back">वापस जाएं</string>
-    <string name="cd_settings">Parent Settings</string>
+    <string name="cd_settings">सेटिंग्स</string>
+    <string name="cd_switch_camera">आगे या पीछे का कैमरा बदलें</string>
     <string name="cd_about">रामजी के बारे में</string>
 </resources>

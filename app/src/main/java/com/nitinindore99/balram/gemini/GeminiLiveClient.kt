@@ -72,6 +72,8 @@ class GeminiLiveClient(
 
     private var lastApiKey: String = ""
     private var lastVoiceName: String = GeminiLiveProtocol.DEFAULT_VOICE
+    private var lastModelName: String = GeminiLiveProtocol.MODEL_NAME
+    private var lastCustomSystemInstruction: String? = null
     private var lastExtraContext: String? = null
     private var pendingOpeningPrompt: String? = null
     private var reconnectAttempts = 0
@@ -79,11 +81,15 @@ class GeminiLiveClient(
     fun connect(
         apiKey: String,
         voiceName: String,
+        modelName: String = GeminiLiveProtocol.MODEL_NAME,
+        systemInstruction: String? = null,
         extraContext: String? = null,
         openingPrompt: String? = null,
     ) {
         lastApiKey = apiKey.trim()
         lastVoiceName = voiceName
+        lastModelName = modelName.ifBlank { GeminiLiveProtocol.MODEL_NAME }
+        lastCustomSystemInstruction = systemInstruction
         lastExtraContext = extraContext
         desiredConnected = true
         reconnectAttempts = 0
@@ -108,9 +114,12 @@ class GeminiLiveClient(
         webSocket = client.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 reconnectAttempts = 0
+                val sysInstr = lastCustomSystemInstruction
+                    ?: GeminiLiveProtocol.buildRamjiSystemInstruction(extraContext = lastExtraContext)
                 val setupJson = GeminiLiveProtocol.buildSetupJson(
                     voiceName = lastVoiceName,
-                    systemInstruction = GeminiLiveProtocol.buildRamjiSystemInstruction(lastExtraContext),
+                    systemInstruction = sysInstr,
+                    modelName = lastModelName,
                 )
                 webSocket.send(setupJson)
             }

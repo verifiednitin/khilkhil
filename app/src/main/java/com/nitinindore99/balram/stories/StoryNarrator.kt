@@ -54,6 +54,7 @@ class StoryNarrator(context: Context) {
     val cadenceEnergy: StateFlow<Float> = _cadenceEnergy.asStateFlow()
 
     private var tts: TextToSpeech? = null
+    private var speechRateMultiplier: Float = 0.94f
 
     init {
         tts = TextToSpeech(appContext) { status ->
@@ -63,6 +64,11 @@ class StoryNarrator(context: Context) {
                 _isReady.value = false
             }
         }
+    }
+
+    fun setVoiceSpeed(speedMultiplier: Float) {
+        speechRateMultiplier = speedMultiplier.coerceIn(0.75f, 1.35f)
+        tts?.setSpeechRate(speechRateMultiplier)
     }
 
     private fun configureEngine() {
@@ -84,9 +90,9 @@ class StoryNarrator(context: Context) {
             }
         }
 
-        // Balanced warm storytelling tone (avoiding squeaky or monotone delivery)
+        // Balanced warm storytelling tone honoring configured voice speed
         engine.setPitch(1.03f)
-        engine.setSpeechRate(0.94f)
+        engine.setSpeechRate(speechRateMultiplier)
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
                 scope.launch {

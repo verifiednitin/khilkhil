@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class OfflineVoiceCommand {
     PLAY_RANDOM_STORY,
+    DANCE,
     LAUGH,
     BLESSING,
     ASK_QUESTION,
@@ -37,6 +38,8 @@ object VoiceCommandRouter {
                 OfflineVoiceCommand.OPEN_SETTINGS
             text.contains("वापस") || text.contains("back") || text.contains("बंद") || text.contains("close") ->
                 OfflineVoiceCommand.CLOSE_PANEL
+            text.contains("नाच") || text.contains("नृत्य") || text.contains("nacho") || text.contains("dance") ->
+                OfflineVoiceCommand.DANCE
             text.contains("कहानी") || text.contains("कहानिय") || text.contains("kahani") ||
                 text.contains("story") || text.contains("stories") -> {
                 if (text.contains("किताब") || text.contains("सब") || text.contains("लिस्ट") ||

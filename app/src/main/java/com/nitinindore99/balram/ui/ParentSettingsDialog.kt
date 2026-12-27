@@ -1,5 +1,6 @@
 package com.nitinindore99.balram.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,10 +9,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -20,18 +29,28 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -40,22 +59,26 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nitinindore99.balram.BuildConfig
 import com.nitinindore99.balram.R
-import com.nitinindore99.balram.gemini.GeminiLiveProtocol
+import com.nitinindore99.balram.config.RamjiAppConfig
 import com.nitinindore99.balram.gemini.ParentSettingsStore
-import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 private val VOICE_HINTS = mapOf(
     "Fola" to "Fola (खुशमिज़ाज)",
-    "Puck" to "Puck (मस्त & तेज)",
-    "Achird" to "Achird (दोस्ताना)",
-    "Sulafat" to "Sulafat (मीठी व प्यारी)",
-    "Leda" to "Leda (यंग)",
-    "Kore" to "Kore (साफ़)",
+    "Puck" to "Puck (उत्साही)",
+    "Achird" to "Achird (स्नेही)",
+    "Sulafat" to "Sulafat (मधुर)",
+    "Leda" to "Leda (सरल)",
+    "Kore" to "Kore (स्पष्ट)",
 )
 
 /**
- * Parent-gated dialog protecting Gemini API key & natural voice selection behind an arithmetic puzzle.
+ * Math-gated Settings screen requiring dynamic multiplication check (3 wrong attempts -> 30s lockout).
+ * Manages custom Hindi questions (add/edit/delete), user name, voice speed, devotional music,
+ * daily screen limit, Gemini model/key/voice, Android Screen Pinning guide, and app version.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -64,18 +87,45 @@ fun ParentSettingsDialog(
     onDismiss: () -> Unit,
     onSaved: (String) -> Unit,
 ) {
-    val numA = remember { Random.nextInt(4, 10) }
-    val numB = remember { Random.nextInt(3, 9) }
-
+    var challenge by remember { mutableStateOf(ParentSettingsStore.generateMultiplicationChallenge()) }
     var unlocked by remember { mutableStateOf(false) }
     var challengeInput by remember { mutableStateOf("") }
     var challengeError by remember { mutableStateOf(false) }
+    var lockoutRemainingSec by remember { mutableIntStateOf(store.getGateLockoutRemainingSeconds()) }
+
+    LaunchedEffect(lockoutRemainingSec) {
+        if (lockoutRemainingSec > 0) {
+            delay(1000L)
+            lockoutRemainingSec = store.getGateLockoutRemainingSeconds()
+            if (lockoutRemainingSec == 0) {
+                challenge = ParentSettingsStore.generateMultiplicationChallenge()
+                challengeError = false
+                challengeInput = ""
+            }
+        }
+    }
+
+    var userNameInput by remember { mutableStateOf(store.getUserName()) }
+    var voiceSpeed by remember { mutableFloatStateOf(store.getVoiceSpeed()) }
+    var musicEnabled by remember { mutableStateOf(store.isDevotionalMusicEnabled()) }
+    var dailyLimitMin by remember { mutableIntStateOf(store.getDailyLimitMinutes()) }
 
     var apiKeyInput by remember { mutableStateOf(store.getGeminiApiKey()) }
     var showKey by remember { mutableStateOf(false) }
     var selectedVoice by remember { mutableStateOf(store.getSelectedVoice()) }
+    var selectedModel by remember { mutableStateOf(store.getSelectedModel()) }
+
+    val questionList = remember {
+        mutableStateListOf<String>().apply {
+            addAll(store.getCustomQuestions())
+        }
+    }
+    var newQuestionText by remember { mutableStateOf("") }
+    var editingIndex by remember { mutableIntStateOf(-1) }
+    var editingText by remember { mutableStateOf("") }
 
     val savedToastText = stringResource(R.string.key_saved_toast)
+    val usedMinutesToday = remember { store.getUsedSecondsToday() / 60 }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -101,9 +151,10 @@ fun ParentSettingsDialog(
             if (!unlocked) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = stringResource(R.string.parent_gate_prompt, numA, numB),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF5D3A1A),
+                        text = stringResource(R.string.parent_gate_prompt, challenge.a, challenge.b),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF4A2511),
                     )
                     OutlinedTextField(
                         value = challengeInput,
@@ -111,13 +162,21 @@ fun ParentSettingsDialog(
                             challengeInput = it
                             challengeError = false
                         },
+                        enabled = lockoutRemainingSec == 0,
                         label = { Text(stringResource(R.string.parent_gate_answer_hint)) },
                         singleLine = true,
-                        isError = challengeError,
+                        isError = challengeError || lockoutRemainingSec > 0,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (challengeError) {
+                    if (lockoutRemainingSec > 0) {
+                        Text(
+                            text = stringResource(R.string.parent_gate_lockout, lockoutRemainingSec),
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.Medium,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    } else if (challengeError) {
                         Text(
                             text = stringResource(R.string.parent_gate_wrong),
                             color = MaterialTheme.colorScheme.error,
@@ -126,7 +185,218 @@ fun ParentSettingsDialog(
                     }
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 440.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // User Name
+                    OutlinedTextField(
+                        value = userNameInput,
+                        onValueChange = { userNameInput = it },
+                        label = { Text(stringResource(R.string.user_name_label)) },
+                        placeholder = { Text(stringResource(R.string.user_name_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    // Voice Speed
+                    Column {
+                        Text(
+                            text = stringResource(R.string.voice_speed_label, voiceSpeed),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF4A2511),
+                        )
+                        Slider(
+                            value = voiceSpeed,
+                            onValueChange = { voiceSpeed = it },
+                            valueRange = RamjiAppConfig.MIN_VOICE_SPEED..RamjiAppConfig.MAX_VOICE_SPEED,
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color(0xFFD97706),
+                                activeTrackColor = Color(0xFFD97706),
+                            ),
+                        )
+                    }
+
+                    // Devotional Music Toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.devotional_music_label),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF4A2511),
+                        )
+                        Switch(
+                            checked = musicEnabled,
+                            onCheckedChange = { musicEnabled = it },
+                        )
+                    }
+
+                    // Daily Time Limit
+                    Text(
+                        text = "${stringResource(R.string.daily_limit_label)} (${stringResource(R.string.daily_usage_today, usedMinutesToday)})",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF4A2511),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        RamjiAppConfig.DAILY_LIMIT_MINUTES_OPTIONS.forEach { mins ->
+                            FilterChip(
+                                selected = dailyLimitMin == mins,
+                                onClick = { dailyLimitMin = mins },
+                                label = {
+                                    Text(
+                                        if (mins == 0) {
+                                            stringResource(R.string.daily_limit_off)
+                                        } else {
+                                            stringResource(R.string.daily_limit_mins, mins)
+                                        },
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = Color(0xFFFFD54F),
+                                    selectedLabelColor = Color(0xFF4A2105),
+                                ),
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = Color(0xFFE7C16B))
+
+                    // Custom Questions Manager (Add, Edit, Delete)
+                    Text(
+                        text = stringResource(R.string.custom_questions_label, questionList.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF4A2511),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = newQuestionText,
+                            onValueChange = { newQuestionText = it },
+                            placeholder = { Text(stringResource(R.string.new_question_hint), fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(
+                            onClick = {
+                                val clean = newQuestionText.trim()
+                                if (clean.isNotEmpty()) {
+                                    questionList.add(0, clean)
+                                    newQuestionText = ""
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = "Add question",
+                                tint = Color(0xFFD97706),
+                            )
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        questionList.forEachIndexed { idx, qText ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFFFEFCA),
+                                border = BorderStroke(1.dp, Color(0xFFE7C16B)),
+                            ) {
+                                if (editingIndex == idx) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        OutlinedTextField(
+                                            value = editingText,
+                                            onValueChange = { editingText = it },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        IconButton(
+                                            onClick = {
+                                                val updated = editingText.trim()
+                                                if (updated.isNotEmpty()) {
+                                                    questionList[idx] = updated
+                                                }
+                                                editingIndex = -1
+                                            },
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = "Save question",
+                                                tint = Color(0xFF15803D),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = qText,
+                                            color = Color(0xFF4A2511),
+                                            fontSize = 13.sp,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        IconButton(
+                                            onClick = {
+                                                editingIndex = idx
+                                                editingText = qText
+                                            },
+                                            modifier = Modifier.size(32.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Edit,
+                                                contentDescription = "Edit question",
+                                                tint = Color(0xFF7C4D25),
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                if (questionList.size > 1) {
+                                                    questionList.removeAt(idx)
+                                                    if (editingIndex == idx) editingIndex = -1
+                                                }
+                                            },
+                                            modifier = Modifier.size(32.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Delete,
+                                                contentDescription = "Delete question",
+                                                tint = Color(0xFFB91C1C),
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = Color(0xFFE7C16B))
+
+                    // Gemini API Key & Model Config
                     OutlinedTextField(
                         value = apiKeyInput,
                         onValueChange = { apiKeyInput = it },
@@ -153,32 +423,6 @@ fun ParentSettingsDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    Text(
-                        text = stringResource(R.string.voice_choice_label),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF4A2511),
-                    )
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        GeminiLiveProtocol.AVAILABLE_VOICES.forEach { voice ->
-                            val selected = selectedVoice == voice
-                            FilterChip(
-                                selected = selected,
-                                onClick = { selectedVoice = voice },
-                                label = { Text(VOICE_HINTS[voice] ?: voice) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Color(0xFFFFD54F),
-                                    selectedLabelColor = Color(0xFF4A2105),
-                                ),
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(2.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
@@ -192,18 +436,111 @@ fun ParentSettingsDialog(
                             Text(stringResource(R.string.btn_clear))
                         }
                     }
+
+                    Text(
+                        text = stringResource(R.string.model_choice_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF4A2511),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        RamjiAppConfig.SUPPORTED_GEMINI_MODELS.forEach { model ->
+                            FilterChip(
+                                selected = selectedModel == model,
+                                onClick = { selectedModel = model },
+                                label = { Text(model) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = Color(0xFFFFD54F),
+                                    selectedLabelColor = Color(0xFF4A2105),
+                                ),
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.voice_choice_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF4A2511),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        RamjiAppConfig.AVAILABLE_VOICES.forEach { voice ->
+                            FilterChip(
+                                selected = selectedVoice == voice,
+                                onClick = { selectedVoice = voice },
+                                label = { Text(VOICE_HINTS[voice] ?: voice) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = Color(0xFFFFD54F),
+                                    selectedLabelColor = Color(0xFF4A2105),
+                                ),
+                            )
+                        }
+                    }
+
+                    // Screen Pinning Instructions
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFFFEFCA),
+                        border = BorderStroke(1.dp, Color(0xFFE7C16B)),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.screen_pinning_title),
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF4A2105),
+                                fontSize = 13.sp,
+                            )
+                            Text(
+                                text = stringResource(R.string.screen_pinning_steps),
+                                color = Color(0xFF6B3A10),
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • ${stringResource(R.string.about_github)}",
+                                color = Color(0xFF8C5828),
+                                fontSize = 11.sp,
+                            )
+                        }
+                    }
                 }
             }
         },
         confirmButton = {
             if (!unlocked) {
                 Button(
+                    enabled = lockoutRemainingSec == 0,
                     onClick = {
-                        if (ParentSettingsStore.verifyParentChallenge(numA, numB, challengeInput)) {
+                        if (ParentSettingsStore.verifyMultiplicationChallenge(
+                                challenge.a,
+                                challenge.b,
+                                challengeInput,
+                            )
+                        ) {
+                            store.clearGateFailures()
                             unlocked = true
                             challengeError = false
                         } else {
                             challengeError = true
+                            val triggeredLockout = store.recordGateFailedAttempt()
+                            if (triggeredLockout > 0) {
+                                lockoutRemainingSec = triggeredLockout
+                            } else {
+                                challenge = ParentSettingsStore.generateMultiplicationChallenge()
+                            }
+                            challengeInput = ""
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -216,8 +553,14 @@ fun ParentSettingsDialog(
             } else {
                 Button(
                     onClick = {
+                        store.saveUserName(userNameInput)
+                        store.saveVoiceSpeed(voiceSpeed)
+                        store.saveDevotionalMusicEnabled(musicEnabled)
+                        store.saveDailyLimitMinutes(dailyLimitMin)
+                        store.saveCustomQuestions(questionList.toList())
                         store.saveGeminiApiKey(apiKeyInput)
                         store.saveSelectedVoice(selectedVoice)
+                        store.saveSelectedModel(selectedModel)
                         onSaved(savedToastText)
                         onDismiss()
                     },

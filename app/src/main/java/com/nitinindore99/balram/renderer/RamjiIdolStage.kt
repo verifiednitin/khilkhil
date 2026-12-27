@@ -22,31 +22,37 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.android.filament.Colors
 import com.google.android.filament.Engine
+import com.google.android.filament.EntityManager
 import com.google.android.filament.IndirectLight
 import com.google.android.filament.Texture
 import com.google.android.filament.View
 import com.google.android.filament.android.UiHelper
+import com.google.android.filament.gltfio.AssetLoader
+import com.google.android.filament.gltfio.FilamentAsset
+import com.google.android.filament.gltfio.ResourceLoader
+import com.google.android.filament.gltfio.UbershaderProvider
 import com.google.android.filament.utils.Manipulator
 import com.google.android.filament.utils.ModelViewer
 import com.google.android.filament.utils.Utils
+import com.nitinindore99.balram.config.RamjiAppConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlin.math.tan
 
 /**
- * Pure-Kotlin state machine coordinating baby_ram.glb animations, 0.25s crossfades,
- * touch hit-zone mapping, and live audio-driven "Mouth" node Y scaling.
+ * Pure-Kotlin state machine coordinating character animations, 0.25s crossfades,
+ * 6 rotating body zone reactions, double-tap/command devotional dance, lifelike idle blinking
+ * & waves, plus 52-blendshape / Hindi-viseme / Mouth-Y lip-sync outputs.
  */
 internal class BabyRamStageController {
 
@@ -57,6 +63,11 @@ internal class BabyRamStageController {
         val prevTimeSec: Float,
         val crossFadeAlpha: Float,
         val mouthScaleY: Float?,
+        val blinkWeight: Float,
+        val smileWeight: Float,
+        val blushWeight: Float,
+        val jawOpenWeight: Float,
+        val visemeWave: Float,
     )
 
     var currentClip: String = CLIP_IDLE
@@ -77,65 +88,78 @@ internal class BabyRamStageController {
 
     var currentMood: LordRamRenderer.Mood = LordRamRenderer.Mood.IDLE
         private set
+    var isDanceLocked: Boolean = false
+        private set
     var smoothedVoiceEnergy: Float = 0f
         private set
 
-    private var torsoTapIndex: Int = 0
-    private var armTapIndex: Int = 0
+    private var activeExpression: FacialExpressionPreset = FacialExpressionPreset.SMILE_WARM
+    private val zoneCounters = mutableMapOf<BodyZone, Int>()
+    private var availableClipNames: Set<String> = DEFAULT_CLIP_SET
+
+    private var clockSec: Float = 0f
+    private var nextIdleBlinkAtSec: Float = 2.8f
+    private var nextIdleWaveAtSec: Float = 10.5f
+
+    fun updateAvailableClips(names: Set<String>) {
+        if (names.isNotEmpty()) {
+            availableClipNames = names
+        }
+    }
+
+    fun setDancing(dancing: Boolean) {
+        if (isDanceLocked == dancing) return
+        isDanceLocked = dancing
+        if (dancing) {
+            activeExpression = FacialExpressionPreset.HAPPY_CLAP
+            val clip = CharacterHitZones.resolveBestClip(listOf(CLIP_DANCE, CLIP_SPIN, CLIP_WAVE), availableClipNames)
+            startCrossFadeTo(clip, loop = true, oneShot = false)
+        } else if (!isOneShotPlaying) {
+            val rest = restingClipFor(currentMood)
+            activeExpression = defaultExpressionFor(currentMood)
+            startCrossFadeTo(rest, loop = true, oneShot = false)
+        }
+    }
 
     fun setMood(mood: LordRamRenderer.Mood) {
         if (currentMood == mood) return
         currentMood = mood
-        if (isOneShotPlaying) {
+        if (isDanceLocked || isOneShotPlaying) {
             return
         }
         val target = restingClipFor(mood)
+        activeExpression = defaultExpressionFor(mood)
         val shouldLoop = target != CLIP_NAMASTE
         if (currentClip != target) {
             startCrossFadeTo(target, loop = shouldLoop, oneShot = !shouldLoop)
         }
     }
 
+    fun triggerBodyTap(
+        normX: Float,
+        normY: Float,
+        aspect: Float,
+    ): BodyTapEvent {
+        val zone = CharacterHitZones.resolveBodyZone(normX, normY, aspect)
+        val count = zoneCounters[zone] ?: 0
+        zoneCounters[zone] = count + 1
+        val reaction = CharacterHitZones.pickRotatingReaction(zone, count)
+
+        isDanceLocked = false
+        activeExpression = reaction.expression
+        val clip = CharacterHitZones.resolveBestClip(reaction.preferredClips, availableClipNames)
+        startCrossFadeTo(clip, loop = false, oneShot = true)
+        return BodyTapEvent(zone = zone, reaction = reaction)
+    }
+
+    /** Backwards-compatible helper preserved for unit tests and legacy callers. */
     fun triggerTouchTap(
         normX: Float,
         normY: Float,
         aspect: Float,
     ): LordRamRenderer.TouchZone {
-        val (clip, zone) = resolveTapAnimationAndZone(normX, normY, aspect)
-        startCrossFadeTo(clip, loop = false, oneShot = true)
-        return zone
-    }
-
-    fun resolveTapAnimationAndZone(
-        normX: Float,
-        normY: Float,
-        aspect: Float,
-    ): Pair<String, LordRamRenderer.TouchZone> {
-        val safeAspect = aspect.coerceAtLeast(0.3f)
-        val safeX = normX.coerceIn(0f, 1f)
-        val safeY = normY.coerceIn(0f, 1f)
-
-        val camZ = max(BASE_CAMERA_DISTANCE, PORTRAIT_FIT_FACTOR / safeAspect)
-        val halfH = camZ * tan(HALF_VERTICAL_FOV_RAD).toFloat()
-        val worldY = CAMERA_TARGET_Y + (0.5f - safeY) * 2f * halfH
-        val worldX = (safeX - 0.5f) * 2f * halfH * safeAspect
-
-        return when {
-            worldY > 1.70f -> CLIP_HEAD_TAP to LordRamRenderer.TouchZone.CROWN
-            worldY > 1.32f && abs(worldX) < 0.35f -> CLIP_WAVE to LordRamRenderer.TouchZone.FACE
-            worldY > 0.80f -> {
-                if (abs(worldX) >= 0.25f) {
-                    val clip = ARM_TAP_SEQUENCE[armTapIndex % ARM_TAP_SEQUENCE.size]
-                    armTapIndex += 1
-                    clip to LordRamRenderer.TouchZone.BOW_HAND
-                } else {
-                    val clip = TORSO_TAP_SEQUENCE[torsoTapIndex % TORSO_TAP_SEQUENCE.size]
-                    torsoTapIndex += 1
-                    clip to LordRamRenderer.TouchZone.HEART
-                }
-            }
-            else -> CLIP_JUMP to LordRamRenderer.TouchZone.HEART
-        }
+        val event = triggerBodyTap(normX, normY, aspect)
+        return CharacterHitZones.toLegacyTouchZone(event.zone)
     }
 
     fun step(
@@ -144,19 +168,37 @@ internal class BabyRamStageController {
         clipDurations: Map<String, Float>,
     ): FrameOutput {
         val dt = dtSec.coerceIn(0f, MAX_FRAME_STEP_SEC)
+        clockSec += dt
+
         val currentDuration = (clipDurations[currentClip] ?: DEFAULT_CLIP_DURATION_SEC)
             .coerceAtLeast(MIN_CLIP_DURATION_SEC)
 
         currentTimeSec += dt
         if (currentLooping) {
             currentTimeSec %= currentDuration
-        } else if (currentTimeSec >= currentDuration) {
-            val restClip = if (currentClip == CLIP_NAMASTE) {
-                CLIP_IDLE
-            } else {
-                restingClipFor(currentMood)
+            // Lifelike periodic wave during calm idle moments
+            if (!isDanceLocked && !isOneShotPlaying &&
+                currentClip == CLIP_IDLE &&
+                (currentMood == LordRamRenderer.Mood.IDLE || currentMood == LordRamRenderer.Mood.LISTENING) &&
+                clockSec >= nextIdleWaveAtSec
+            ) {
+                nextIdleWaveAtSec = clockSec + 11.5f
+                val idleGesture = CharacterHitZones.resolveBestClip(
+                    listOf("IdleLook", CLIP_WAVE, CLIP_IDLE),
+                    availableClipNames,
+                )
+                if (idleGesture != CLIP_IDLE) {
+                    activeExpression = FacialExpressionPreset.SMILE_WARM
+                    startCrossFadeTo(idleGesture, loop = false, oneShot = true)
+                }
             }
-            // Keep final frame of finished one-shot as crossfade source
+        } else if (currentTimeSec >= currentDuration) {
+            val restClip = when {
+                isDanceLocked -> CLIP_DANCE
+                currentClip == CLIP_NAMASTE -> CLIP_IDLE
+                else -> restingClipFor(currentMood)
+            }
+            activeExpression = defaultExpressionFor(currentMood)
             startCrossFadeTo(
                 nextClip = restClip,
                 loop = true,
@@ -198,6 +240,30 @@ internal class BabyRamStageController {
             null
         }
 
+        // Natural 0.16s eye blink pulse every ~3.4s
+        val blinkWeight = computeBlinkWeight()
+        val smileWeight = when (activeExpression) {
+            FacialExpressionPreset.GIGGLE, FacialExpressionPreset.HAPPY_CLAP -> 0.92f
+            FacialExpressionPreset.SHY_SMILE, FacialExpressionPreset.SMILE_WARM -> 0.72f
+            FacialExpressionPreset.REVERENT_BLESSING -> 0.48f
+            else -> 0.25f
+        }
+        val blushWeight = when (activeExpression) {
+            FacialExpressionPreset.SHY_SMILE -> 0.78f
+            FacialExpressionPreset.GIGGLE -> 0.55f
+            else -> 0.15f
+        }
+        val jawOpenWeight = if (mouthActive) {
+            (0.12f + smoothedVoiceEnergy * 0.85f).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        val visemeWave = if (mouthActive) {
+            (0.5f + 0.5f * sin(clockSec * 14.0f)) * smoothedVoiceEnergy
+        } else {
+            0f
+        }
+
         return FrameOutput(
             currentClip = currentClip,
             currentTimeSec = currentTimeSec,
@@ -205,7 +271,27 @@ internal class BabyRamStageController {
             prevTimeSec = prevTimeSec,
             crossFadeAlpha = alpha,
             mouthScaleY = mouthScaleY,
+            blinkWeight = blinkWeight,
+            smileWeight = smileWeight,
+            blushWeight = blushWeight,
+            jawOpenWeight = jawOpenWeight,
+            visemeWave = visemeWave,
         )
+    }
+
+    private fun computeBlinkWeight(): Float {
+        if (clockSec >= nextIdleBlinkAtSec + 0.18f) {
+            nextIdleBlinkAtSec = clockSec + 3.4f
+            return 0f
+        }
+        val elapsedSinceStart = clockSec - nextIdleBlinkAtSec
+        if (elapsedSinceStart < 0f) return 0f
+        val half = 0.09f
+        return if (elapsedSinceStart <= half) {
+            (elapsedSinceStart / half).coerceIn(0f, 1f)
+        } else {
+            (1f - (elapsedSinceStart - half) / half).coerceIn(0f, 1f)
+        }
     }
 
     private fun startCrossFadeTo(
@@ -231,10 +317,17 @@ internal class BabyRamStageController {
     }
 
     private fun restingClipFor(mood: LordRamRenderer.Mood): String = when (mood) {
-        LordRamRenderer.Mood.SPEAKING -> CLIP_TALK
-        LordRamRenderer.Mood.LAUGHING -> CLIP_DANCE
-        LordRamRenderer.Mood.BLESSING -> CLIP_NAMASTE
+        LordRamRenderer.Mood.SPEAKING -> CharacterHitZones.resolveBestClip(listOf(CLIP_TALK, CLIP_IDLE), availableClipNames)
+        LordRamRenderer.Mood.LAUGHING -> CharacterHitZones.resolveBestClip(listOf(CLIP_DANCE, CLIP_JUMP), availableClipNames)
+        LordRamRenderer.Mood.BLESSING -> CharacterHitZones.resolveBestClip(listOf(CLIP_NAMASTE, CLIP_WAVE), availableClipNames)
         LordRamRenderer.Mood.IDLE, LordRamRenderer.Mood.LISTENING -> CLIP_IDLE
+    }
+
+    private fun defaultExpressionFor(mood: LordRamRenderer.Mood): FacialExpressionPreset = when (mood) {
+        LordRamRenderer.Mood.SPEAKING -> FacialExpressionPreset.SMILE_WARM
+        LordRamRenderer.Mood.LAUGHING -> FacialExpressionPreset.GIGGLE
+        LordRamRenderer.Mood.BLESSING -> FacialExpressionPreset.REVERENT_BLESSING
+        LordRamRenderer.Mood.IDLE, LordRamRenderer.Mood.LISTENING -> FacialExpressionPreset.SMILE_WARM
     }
 
     companion object {
@@ -247,22 +340,26 @@ internal class BabyRamStageController {
         const val CLIP_SPIN = "Spin"
         const val CLIP_HEAD_TAP = "HeadTap"
 
+        private val DEFAULT_CLIP_SET = setOf(
+            CLIP_IDLE,
+            CLIP_WAVE,
+            CLIP_JUMP,
+            CLIP_DANCE,
+            CLIP_NAMASTE,
+            CLIP_TALK,
+            CLIP_SPIN,
+            CLIP_HEAD_TAP,
+        )
+
         const val CROSSFADE_DURATION_SEC = 0.25f
         const val MOUTH_MAX_EXTRA_SCALE_Y = 3.0f
 
-        private const val CAMERA_TARGET_Y = 1.20f
-        private const val BASE_CAMERA_DISTANCE = 6.2f
-        private const val PORTRAIT_FIT_FACTOR = 3.8f
-        private const val HALF_VERTICAL_FOV_RAD = 15.0 * PI / 180.0
         private const val MAX_FRAME_STEP_SEC = 0.05f
         private const val DEFAULT_CLIP_DURATION_SEC = 1.5f
         private const val MIN_CLIP_DURATION_SEC = 0.05f
         private const val MOUTH_ATTACK_SPEED = 20f
         private const val MOUTH_RELEASE_SPEED = 11f
         private const val MOUTH_ACTIVE_THRESHOLD = 0.018f
-
-        private val ARM_TAP_SEQUENCE = listOf(CLIP_SPIN, CLIP_WAVE, CLIP_DANCE)
-        private val TORSO_TAP_SEQUENCE = listOf(CLIP_NAMASTE, CLIP_SPIN, CLIP_DANCE)
     }
 }
 
@@ -282,16 +379,20 @@ private object FilamentInitGuard {
 }
 
 /**
- * Interactive offline 3D Lord Ram stage powered by Google Filament and bundled baby_ram.glb.
- * Plays Idle by default, crossfades smoothly across animations on touch/mood, supports
- * 3D orbit gestures, and scales the "Mouth" node Y axis from live/TTS audio volume.
+ * Interactive offline 3D Bal Ram + Ayodhya Courtyard stage powered by Google Filament PBR.
+ * Loads any custom Character GLB under assets/Character/ (falling back to placeholder baby_ram.glb)
+ * plus 3D Environment/ayodhya_stage.glb, supports 52 ARKit blendshapes + visemes + Mouth node scaling,
+ * 6 rotating body-collider zones, double-tap 15s devotional dance, and 3D orbit gestures.
  */
 @SuppressLint("UnusedBoxWithConstraintsScope")
 @Composable
 fun RamjiIdolStage(
     mood: LordRamRenderer.Mood,
     voiceEnergy: Float,
-    onTapZone: (LordRamRenderer.TouchZone) -> Unit,
+    isDancing: Boolean = false,
+    onBodyTap: (BodyTapEvent) -> Unit = {},
+    onDoubleTapDance: () -> Unit = {},
+    onTapZone: (LordRamRenderer.TouchZone) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -299,6 +400,8 @@ fun RamjiIdolStage(
     val density = LocalDensity.current
 
     val latestVoiceEnergy by rememberUpdatedState(voiceEnergy)
+    val latestOnBodyTap by rememberUpdatedState(onBodyTap)
+    val latestOnDoubleTapDance by rememberUpdatedState(onDoubleTapDance)
     val latestOnTapZone by rememberUpdatedState(onTapZone)
     val controller = remember { BabyRamStageController() }
 
@@ -306,17 +409,22 @@ fun RamjiIdolStage(
         controller.setMood(mood)
     }
 
+    LaunchedEffect(isDancing) {
+        controller.setDancing(isDancing)
+    }
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        // Warm golden radial backdrop matching baby_ram_demo reference
+        // Warm golden Ayodhya morning radiance backdrop behind 3D palace & character
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width * 0.50f, size.height * 0.35f)
-            val radius = max(size.width, size.height) * 0.78f
+            val center = Offset(size.width * 0.50f, size.height * 0.32f)
+            val radius = max(size.width, size.height) * 0.85f
             drawRect(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFFFE9A0),
-                        Color(0xFFE7B64C),
-                        Color(0xFFC98A12),
+                        Color(0xFFFFF2BE),
+                        Color(0xFFF6CB69),
+                        Color(0xFFD68D26),
+                        Color(0xFF9C5D11),
                     ),
                     center = center,
                     radius = radius.coerceAtLeast(1f),
@@ -334,15 +442,27 @@ fun RamjiIdolStage(
                 initialHeightPx = heightPx,
                 controller = controller,
                 voiceEnergyProvider = { latestVoiceEnergy },
-                onTapZoneCallback = { zone -> latestOnTapZone(zone) },
+                onBodyTapCallback = { bodyTap ->
+                    latestOnBodyTap(bodyTap)
+                    latestOnTapZone(CharacterHitZones.toLegacyTouchZone(bodyTap.zone))
+                },
+                onDoubleTapCallback = { latestOnDoubleTapDance() },
             )
         }
 
         LaunchedEffect(stageHolder) {
-            val glbBuffer = withContext(Dispatchers.IO) {
-                loadAssetDirectBuffer(context, ASSET_BABY_RAM_GLB)
+            val (charPath, charBuf, envBuf) = withContext(Dispatchers.IO) {
+                val resolvedPath = resolveCharacterAssetPath(context)
+                val charBuffer = loadAssetDirectBuffer(context, resolvedPath)
+                val stageBuffer = runCatching {
+                    loadAssetDirectBuffer(context, RamjiAppConfig.ENVIRONMENT_STAGE_ASSET)
+                }.getOrNull()
+                Triple(resolvedPath, charBuffer, stageBuffer)
             }
-            stageHolder.loadGlbBuffer(glbBuffer)
+            if (envBuf != null) {
+                stageHolder.loadEnvironmentGlb(envBuf)
+            }
+            stageHolder.loadCharacterGlb(charBuf, charPath)
         }
 
         DisposableEffect(lifecycleOwner, stageHolder) {
@@ -367,13 +487,20 @@ fun RamjiIdolStage(
     }
 }
 
+private data class MorphBinding(
+    val entity: Int,
+    val totalTargets: Int,
+    val nameToIndex: Map<String, Int>,
+)
+
 private class FilamentStageHolder(
     context: Context,
     initialWidthPx: Int,
     initialHeightPx: Int,
     private val controller: BabyRamStageController,
     private val voiceEnergyProvider: () -> Float,
-    private val onTapZoneCallback: (LordRamRenderer.TouchZone) -> Unit,
+    private val onBodyTapCallback: (BodyTapEvent) -> Unit,
+    private val onDoubleTapCallback: () -> Unit,
 ) {
     val textureView: TextureView
 
@@ -383,10 +510,17 @@ private class FilamentStageHolder(
     private val cubemapTexture: Texture
     private val indirectLight: IndirectLight
 
+    // Dedicated loader for optional 3D Ayodhya Courtyard environment asset
+    private var envMaterialProvider: UbershaderProvider? = null
+    private var envAssetLoader: AssetLoader? = null
+    private var envResourceLoader: ResourceLoader? = null
+    private var envAsset: FilamentAsset? = null
+
     private val clipIndices = mutableMapOf<String, Int>()
     private val clipDurations = mutableMapOf<String, Float>()
     private var mouthEntity: Int = 0
     private val mouthMatrix = FloatArray(16)
+    private var morphBindings: List<MorphBinding> = emptyList()
 
     private val choreographer = Choreographer.getInstance()
     private var lastFrameNanos = 0L
@@ -442,7 +576,6 @@ private class FilamentStageHolder(
             uiHelper = uiHelper,
             manipulator = manipulator,
         ).apply {
-            // 44.7846 mm focal length yields 30 deg vertical FOV on Filament's 24 mm sensor height
             cameraFocalLength = 44.7846f
             cameraNear = 0.1f
             cameraFar = 50f
@@ -466,7 +599,30 @@ private class FilamentStageHolder(
         choreographer.postFrameCallback(frameCallback)
     }
 
-    fun loadGlbBuffer(buffer: ByteBuffer) {
+    fun loadEnvironmentGlb(buffer: ByteBuffer) {
+        if (isDestroyed) return
+        runCatching {
+            val matProvider = UbershaderProvider(engine)
+            val loader = AssetLoader(engine, matProvider, EntityManager.get())
+            val resLoader = ResourceLoader(engine, true)
+            val asset = loader.createAsset(buffer)
+            if (asset != null) {
+                resLoader.loadResources(asset)
+                asset.releaseSourceData()
+                modelViewer.scene.addEntities(asset.entities)
+                envMaterialProvider = matProvider
+                envAssetLoader = loader
+                envResourceLoader = resLoader
+                envAsset = asset
+            } else {
+                resLoader.destroy()
+                loader.destroy()
+                matProvider.destroy()
+            }
+        }
+    }
+
+    fun loadCharacterGlb(buffer: ByteBuffer, @Suppress("UNUSED_PARAMETER") assetPath: String) {
         if (isDestroyed) return
         modelViewer.loadModelGlb(buffer)
 
@@ -480,7 +636,11 @@ private class FilamentStageHolder(
                 clipDurations[name] = animator.getAnimationDuration(i).coerceAtLeast(0.05f)
             }
         }
-        mouthEntity = modelViewer.asset?.getFirstEntityByName(NODE_MOUTH) ?: 0
+        controller.updateAvailableClips(clipIndices.keys)
+
+        val asset = modelViewer.asset
+        mouthEntity = asset?.getFirstEntityByName(NODE_MOUTH) ?: 0
+        morphBindings = if (asset != null) discoverMorphBindings(engine, asset) else emptyList()
 
         // Apply initial Idle pose immediately so frame 0 starts in Idle
         applyAnimationFrame(0f)
@@ -504,6 +664,16 @@ private class FilamentStageHolder(
         textureView.setOnTouchListener(null)
 
         runCatching { modelViewer.destroyModel() }
+        envAsset?.let { stage ->
+            runCatching { modelViewer.scene.removeEntities(stage.entities) }
+            runCatching { envAssetLoader?.destroyAsset(stage) }
+        }
+        envAsset = null
+        runCatching { envResourceLoader?.destroy() }
+        runCatching { envAssetLoader?.destroy() }
+        runCatching { envMaterialProvider?.destroyMaterials() }
+        runCatching { envMaterialProvider?.destroy() }
+
         runCatching { modelViewer.scene.indirectLight = null }
         runCatching { engine.destroyIndirectLight(indirectLight) }
         runCatching { engine.destroyTexture(cubemapTexture) }
@@ -530,6 +700,12 @@ private class FilamentStageHolder(
             animator.updateBoneMatrices()
         }
 
+        // 1. Drive 52 ARKit blendshapes + Hindi visemes whenever present on character GLB
+        if (morphBindings.isNotEmpty()) {
+            applyMorphTargets(frame)
+        }
+
+        // 2. Fallback node-scale lip-sync on "Mouth" node for lightweight GLB
         val targetMouthY = frame.mouthScaleY
         if (targetMouthY != null && mouthEntity != 0) {
             val tm = engine.transformManager
@@ -550,12 +726,49 @@ private class FilamentStageHolder(
         }
     }
 
+    private fun applyMorphTargets(frame: BabyRamStageController.FrameOutput) {
+        val rm = engine.renderableManager
+        for (binding in morphBindings) {
+            if (!rm.hasComponent(binding.entity)) continue
+            val inst = rm.getInstance(binding.entity)
+            if (inst == 0 || binding.totalTargets <= 0) continue
+
+            val weights = FloatArray(binding.totalTargets)
+            fun setIfPresent(name: String, weight: Float) {
+                val idx = binding.nameToIndex[name.lowercase()] ?: return
+                if (idx in weights.indices) {
+                    weights[idx] = weight.coerceIn(0f, 1f)
+                }
+            }
+
+            setIfPresent("eyeBlinkLeft", frame.blinkWeight)
+            setIfPresent("eyeBlinkRight", frame.blinkWeight)
+            setIfPresent("mouthSmileLeft", frame.smileWeight)
+            setIfPresent("mouthSmileRight", frame.smileWeight)
+            setIfPresent("cheekSquintLeft", frame.blushWeight * 0.7f)
+            setIfPresent("cheekSquintRight", frame.blushWeight * 0.7f)
+            setIfPresent("cheekPuff", frame.blushWeight * 0.35f)
+            setIfPresent("jawOpen", frame.jawOpenWeight)
+
+            if (frame.jawOpenWeight > 0.04f) {
+                setIfPresent("viseme_aa", frame.jawOpenWeight * 0.85f)
+                setIfPresent("viseme_o", frame.visemeWave * 0.55f)
+                setIfPresent("viseme_ee", (1f - frame.visemeWave) * frame.jawOpenWeight * 0.45f)
+                setIfPresent("mouthFunnel", frame.visemeWave * 0.4f)
+            } else {
+                setIfPresent("viseme_sil", 0.6f)
+            }
+            rm.setMorphWeights(inst, weights, 0)
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private fun installTouchAndSurfaceListeners(context: Context) {
         val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
         var downX = 0f
         var downY = 0f
         var downTimeMs = 0L
+        var lastTapUpAtMs = 0L
         var isDragging = false
 
         textureView.setOnTouchListener { view, event ->
@@ -577,18 +790,25 @@ private class FilamentStageHolder(
                 MotionEvent.ACTION_UP -> {
                     val elapsedMs = event.eventTime - downTimeMs
                     if (!isDragging && elapsedMs < 360L && view.width > 0 && view.height > 0) {
-                        val normX = (event.x / view.width.toFloat()).coerceIn(0f, 1f)
-                        val normY = (event.y / view.height.toFloat()).coerceIn(0f, 1f)
-                        val aspect = view.width.toFloat() / view.height.toFloat().coerceAtLeast(1f)
-                        val zone = controller.triggerTouchTap(normX, normY, aspect)
-                        onTapZoneCallback(zone)
+                        val gapSinceLastTap = event.eventTime - lastTapUpAtMs
+                        if (gapSinceLastTap in 1L..320L) {
+                            lastTapUpAtMs = 0L
+                            controller.setDancing(true)
+                            onDoubleTapCallback()
+                        } else {
+                            lastTapUpAtMs = event.eventTime
+                            val normX = (event.x / view.width.toFloat()).coerceIn(0f, 1f)
+                            val normY = (event.y / view.height.toFloat()).coerceIn(0f, 1f)
+                            val aspect = view.width.toFloat() / view.height.toFloat().coerceAtLeast(1f)
+                            val bodyTap = controller.triggerBodyTap(normX, normY, aspect)
+                            onBodyTapCallback(bodyTap)
+                        }
                     }
                 }
             }
             true
         }
 
-        // Preserve non-opaque background when surface texture attaches
         val existingListener = textureView.surfaceTextureListener
         if (existingListener != null) {
             textureView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
@@ -614,22 +834,43 @@ private class FilamentStageHolder(
     companion object {
         private const val NODE_MOUTH = "Mouth"
 
+        private fun discoverMorphBindings(engine: Engine, asset: FilamentAsset): List<MorphBinding> {
+            val rm = engine.renderableManager
+            val bindings = mutableListOf<MorphBinding>()
+            for (entity in asset.renderableEntities) {
+                if (!rm.hasComponent(entity)) continue
+                val inst = rm.getInstance(entity)
+                if (inst == 0) continue
+                val count = rm.getMorphTargetCount(inst)
+                if (count <= 0) continue
+                val names = runCatching { asset.getMorphTargetNames(entity) }.getOrNull().orEmpty()
+                val map = buildMap {
+                    names.forEachIndexed { idx, rawName ->
+                        if (!rawName.isNullOrBlank()) {
+                            put(rawName.lowercase().trim(), idx)
+                        }
+                    }
+                }
+                bindings.add(MorphBinding(entity = entity, totalTargets = count, nameToIndex = map))
+            }
+            return bindings
+        }
+
         private fun configureLights(
             engine: Engine,
             modelViewer: ModelViewer,
         ): Pair<Texture, IndirectLight> {
-            // Directional key light matching demo DirectionalLight(0xfff0d0, 1.8) at (2, 4, 5)
             val lm = engine.lightManager
             val lightInst = lm.getInstance(modelViewer.light)
             if (lightInst != 0) {
                 val warmDir = Colors.toLinear(
                     Colors.RgbType.SRGB,
                     1.0f,
-                    0xF0 / 255f,
-                    0xD0 / 255f,
+                    0xF2 / 255f,
+                    0xD6 / 255f,
                 )
                 lm.setColor(lightInst, warmDir[0], warmDir[1], warmDir[2])
-                lm.setIntensity(lightInst, 92_000f)
+                lm.setIntensity(lightInst, 94_000f)
                 val dx = -2.0f
                 val dy = -2.8f
                 val dz = -5.0f
@@ -638,7 +879,6 @@ private class FilamentStageHolder(
                 lm.setShadowCaster(lightInst, false)
             }
 
-            // Warm hemisphere reflection cubemap for metallic ornaments & soft studio fill
             val cubemap = Texture.Builder()
                 .width(1)
                 .height(1)
@@ -671,17 +911,16 @@ private class FilamentStageHolder(
                 )
             }
 
-            // 3 bands = 27 floats required by Filament IndirectLight spherical harmonics
             val irradianceSh = FloatArray(27).apply {
-                this[0] = 0.84f
-                this[1] = 0.74f
-                this[2] = 0.56f
+                this[0] = 0.86f
+                this[1] = 0.76f
+                this[2] = 0.58f
             }
 
             val ibl = IndirectLight.Builder()
                 .irradiance(3, irradianceSh)
                 .reflections(cubemap)
-                .intensity(36_000f)
+                .intensity(38_000f)
                 .build(engine)
 
             modelViewer.scene.indirectLight = ibl
@@ -690,12 +929,27 @@ private class FilamentStageHolder(
     }
 }
 
-private fun loadAssetDirectBuffer(context: Context, assetName: String): ByteBuffer {
-    val bytes = context.assets.open(assetName).use { it.readBytes() }
+internal fun resolveCharacterAssetPath(context: Context): String {
+    val entries = runCatching {
+        context.assets.list(RamjiAppConfig.CHARACTER_ASSETS_DIR)
+    }.getOrNull().orEmpty()
+    val preferredCustom = entries
+        .filter { it.endsWith(".glb", ignoreCase = true) && !it.equals("baby_ram.glb", ignoreCase = true) }
+        .sorted()
+        .firstOrNull()
+    return if (preferredCustom != null) {
+        "${RamjiAppConfig.CHARACTER_ASSETS_DIR}/$preferredCustom"
+    } else if (entries.any { it.equals("baby_ram.glb", ignoreCase = true) }) {
+        RamjiAppConfig.PLACEHOLDER_CHARACTER_ASSET
+    } else {
+        "baby_ram.glb"
+    }
+}
+
+private fun loadAssetDirectBuffer(context: Context, assetPath: String): ByteBuffer {
+    val bytes = context.assets.open(assetPath).use { it.readBytes() }
     return ByteBuffer.allocateDirect(bytes.size).apply {
         put(bytes)
         rewind()
     }
 }
-
-private const val ASSET_BABY_RAM_GLB = "baby_ram.glb"
