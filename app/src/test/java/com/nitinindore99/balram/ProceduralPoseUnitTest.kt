@@ -64,6 +64,13 @@ class ProceduralPoseUnitTest {
         }
         assertTrue("Expected multiple distinct zones along center vertical axis", triggeredZones.size >= 3)
 
+        val handsEvent = controller.triggerBodyTap(normX = 0.20f, normY = 0.55f, aspect = 0.65f)
+        val handsPose = controller.step(0.25f, rawVoiceEnergy = 0f, clipDurations = emptyMap()).proceduralPose
+        assertTrue(
+            "Hands tap (${handsEvent.zone}) should gently bounce/sway while facing front",
+            (handsPose.offsetY > 0f || abs(handsPose.rotZDeg) > 0.5f) && abs(handsPose.rotYDeg) < 25f,
+        )
+
         controller.setDancing(true)
         val dance1 = controller.step(0.25f, rawVoiceEnergy = 0f, clipDurations = emptyMap()).proceduralPose
         val dance2 = controller.step(0.25f, rawVoiceEnergy = 0f, clipDurations = emptyMap()).proceduralPose

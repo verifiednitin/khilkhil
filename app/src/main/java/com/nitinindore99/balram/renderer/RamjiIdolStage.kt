@@ -318,11 +318,17 @@ internal class BabyRamStageController {
                     rotYDeg = 12.0f * sin(t * 3.5f),
                     rotZDeg = 10.0f * sin(t * 5.5f),
                 )
-                BodyZone.HANDS -> ProceduralPose(
-                    offsetY = 0.055f * abs(sin(t * 6.5f)),
-                    rotYDeg = 360f * progress,
-                    rotZDeg = 4.0f * sin(t * 6.0f),
-                )
+                BodyZone.HANDS -> {
+                    val sway = sin(t * 7.0f)
+                    ProceduralPose(
+                        offsetY = 0.065f * abs(sway),
+                        scaleX = 1f - 0.025f * sway,
+                        scaleY = 1f + 0.045f * sway,
+                        scaleZ = 1f - 0.025f * sway,
+                        rotYDeg = 14.0f * sin(t * 5.0f),
+                        rotZDeg = 9.0f * sway,
+                    )
+                }
                 BodyZone.CHEEKS -> {
                     val wave = sin(t * 12.0f)
                     ProceduralPose(
@@ -706,7 +712,7 @@ private class FilamentStageHolder(
         val manipulator = Manipulator.Builder()
             .targetPosition(0f, 1.20f, 0f)
             .orbitHomePosition(0f, 1.35f, initCamZ)
-            .orbitSpeed(0.008f, 0.008f)
+            .orbitSpeed(0f, 0f)
             .fovDirection(Manipulator.Fov.VERTICAL)
             .fovDegrees(30f)
             .farPlane(50f)
@@ -973,7 +979,6 @@ private class FilamentStageHolder(
         var isDragging = false
 
         textureView.setOnTouchListener { view, event ->
-            modelViewer.onTouchEvent(event)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.x
@@ -984,15 +989,15 @@ private class FilamentStageHolder(
                 MotionEvent.ACTION_MOVE -> {
                     val dx = abs(event.x - downX)
                     val dy = abs(event.y - downY)
-                    if (dx > touchSlop || dy > touchSlop) {
+                    if (dx > touchSlop * 2f || dy > touchSlop * 2f) {
                         isDragging = true
                     }
                 }
                 MotionEvent.ACTION_UP -> {
                     val elapsedMs = event.eventTime - downTimeMs
-                    if (!isDragging && elapsedMs < 360L && view.width > 0 && view.height > 0) {
+                    if (!isDragging && elapsedMs < 450L && view.width > 0 && view.height > 0) {
                         val gapSinceLastTap = event.eventTime - lastTapUpAtMs
-                        if (gapSinceLastTap in 1L..320L) {
+                        if (gapSinceLastTap in 1L..340L) {
                             lastTapUpAtMs = 0L
                             controller.setDancing(true)
                             onDoubleTapCallback()
