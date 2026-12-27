@@ -3,6 +3,7 @@ package com.nitinindore99.balram.renderer
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.SurfaceTexture
+import android.opengl.Matrix
 import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.TextureView
@@ -56,6 +57,16 @@ import kotlin.math.sqrt
  */
 internal class BabyRamStageController {
 
+    data class ProceduralPose(
+        val offsetY: Float = 0f,
+        val scaleX: Float = 1f,
+        val scaleY: Float = 1f,
+        val scaleZ: Float = 1f,
+        val rotXDeg: Float = 0f,
+        val rotYDeg: Float = 0f,
+        val rotZDeg: Float = 0f,
+    )
+
     data class FrameOutput(
         val currentClip: String,
         val currentTimeSec: Float,
@@ -68,7 +79,10 @@ internal class BabyRamStageController {
         val blushWeight: Float,
         val jawOpenWeight: Float,
         val visemeWave: Float,
+        val proceduralPose: ProceduralPose,
     )
+
+    private var lastTappedZone: BodyZone? = null
 
     var currentClip: String = CLIP_IDLE
         private set
@@ -146,6 +160,7 @@ internal class BabyRamStageController {
         val reaction = CharacterHitZones.pickRotatingReaction(zone, count)
 
         isDanceLocked = false
+        lastTappedZone = zone
         activeExpression = reaction.expression
         val clip = CharacterHitZones.resolveBestClip(reaction.preferredClips, availableClipNames)
         startCrossFadeTo(clip, loop = false, oneShot = true)
@@ -263,6 +278,7 @@ internal class BabyRamStageController {
         } else {
             0f
         }
+        val proceduralPose = computeProceduralPose(mouthActive = mouthActive)
 
         return FrameOutput(
             currentClip = currentClip,
@@ -276,7 +292,139 @@ internal class BabyRamStageController {
             blushWeight = blushWeight,
             jawOpenWeight = jawOpenWeight,
             visemeWave = visemeWave,
+            proceduralPose = proceduralPose,
         )
+    }
+
+    private fun computeProceduralPose(mouthActive: Boolean): ProceduralPose {
+        if (isOneShotPlaying) {
+            val t = currentTimeSec
+            val progress = (t / 1.8f).coerceIn(0f, 1f)
+            return when (lastTappedZone) {
+                BodyZone.BELLY -> {
+                    val bounce = abs(sin(t * 9.0f))
+                    val squash = sin(t * 9.0f)
+                    ProceduralPose(
+                        offsetY = 0.11f * bounce,
+                        scaleX = 1f - 0.045f * squash,
+                        scaleY = 1f + 0.08f * squash,
+                        scaleZ = 1f - 0.045f * squash,
+                        rotZDeg = 7.0f * sin(t * 10.0f),
+                    )
+                }
+                BodyZone.CROWN -> ProceduralPose(
+                    offsetY = 0.045f * abs(sin(t * 5.0f)),
+                    rotXDeg = -5.0f * sin(t * 4.0f),
+                    rotYDeg = 12.0f * sin(t * 3.5f),
+                    rotZDeg = 10.0f * sin(t * 5.5f),
+                )
+                BodyZone.HANDS -> ProceduralPose(
+                    offsetY = 0.055f * abs(sin(t * 6.5f)),
+                    rotYDeg = 360f * progress,
+                    rotZDeg = 4.0f * sin(t * 6.0f),
+                )
+                BodyZone.CHEEKS -> {
+                    val wave = sin(t * 12.0f)
+                    ProceduralPose(
+                        offsetY = 0.03f * abs(sin(t * 8.0f)),
+                        scaleX = 1f - 0.02f * wave,
+                        scaleY = 1f + 0.03f * wave,
+                        scaleZ = 1f - 0.02f * wave,
+                        rotYDeg = 14.0f * sin(t * 6.0f),
+                        rotZDeg = 11.0f * sin(t * 8.0f),
+                    )
+                }
+                BodyZone.FEET -> {
+                    val bow = sin(progress * 3.1415927f)
+                    ProceduralPose(
+                        offsetY = 0.025f * bow,
+                        scaleX = 1f + 0.015f * bow,
+                        scaleY = 1f - 0.03f * bow,
+                        scaleZ = 1f + 0.015f * bow,
+                        rotXDeg = 16.0f * bow,
+                    )
+                }
+                BodyZone.HEAD, null -> ProceduralPose(
+                    offsetY = 0.045f * sin(progress * 3.1415927f),
+                    rotXDeg = 12.0f * sin(t * 4.5f),
+                    rotYDeg = 5.0f * sin(t * 3.0f),
+                )
+            }
+        }
+
+        if (isDanceLocked) {
+            val beat = sin(clockSec * 7.2f)
+            val halfBeat = sin(clockSec * 3.6f)
+            return ProceduralPose(
+                offsetY = 0.09f * abs(beat),
+                scaleX = 1f - 0.03f * beat,
+                scaleY = 1f + 0.055f * beat,
+                scaleZ = 1f - 0.03f * beat,
+                rotXDeg = 5.0f * beat,
+                rotYDeg = 22.0f * halfBeat,
+                rotZDeg = 8.5f * halfBeat,
+            )
+        }
+
+        if (mouthActive || currentMood == LordRamRenderer.Mood.SPEAKING) {
+            val voicePulse = smoothedVoiceEnergy.coerceIn(0f, 1f)
+            val talkWave = sin(clockSec * 11.0f)
+            val nodWave = sin(clockSec * 6.5f)
+            return ProceduralPose(
+                offsetY = 0.015f * (0.5f + 0.5f * talkWave) + voicePulse * 0.045f,
+                scaleX = 1f - voicePulse * 0.022f * talkWave,
+                scaleY = 1f + voicePulse * (0.045f + 0.025f * talkWave),
+                scaleZ = 1f + voicePulse * (0.02f - 0.015f * talkWave),
+                rotXDeg = -3.0f * voicePulse + 3.8f * voicePulse * nodWave,
+                rotYDeg = 4.5f * sin(clockSec * 2.4f),
+                rotZDeg = 2.5f * voicePulse * sin(clockSec * 4.2f),
+            )
+        }
+
+        return when (currentMood) {
+            LordRamRenderer.Mood.LAUGHING -> {
+                val hop = abs(sin(clockSec * 7.5f))
+                val giggle = sin(clockSec * 15.0f)
+                ProceduralPose(
+                    offsetY = 0.055f * hop + 0.02f * smoothedVoiceEnergy,
+                    scaleX = 1f - 0.025f * giggle,
+                    scaleY = 1f + 0.04f * giggle,
+                    scaleZ = 1f - 0.025f * giggle,
+                    rotXDeg = -4.0f + 4.5f * giggle,
+                    rotYDeg = 7.0f * sin(clockSec * 5.0f),
+                    rotZDeg = 4.5f * sin(clockSec * 7.5f),
+                )
+            }
+            LordRamRenderer.Mood.BLESSING -> {
+                val glow = sin(clockSec * 2.8f)
+                ProceduralPose(
+                    offsetY = 0.04f + 0.018f * glow,
+                    scaleX = 1f + 0.01f * glow,
+                    scaleY = 1f + 0.015f * glow,
+                    scaleZ = 1f + 0.01f * glow,
+                    rotXDeg = 3.0f + 1.5f * sin(clockSec * 2.0f),
+                    rotYDeg = 3.5f * sin(clockSec * 1.6f),
+                )
+            }
+            LordRamRenderer.Mood.IDLE, LordRamRenderer.Mood.LISTENING, LordRamRenderer.Mood.SPEAKING -> {
+                val breath = sin(clockSec * 2.2f)
+                val sway = sin(clockSec * 1.15f)
+                val tiltX = if (currentMood == LordRamRenderer.Mood.LISTENING) {
+                    -3.5f + 1.0f * sin(clockSec * 2.6f)
+                } else {
+                    0.8f * sin(clockSec * 1.4f)
+                }
+                ProceduralPose(
+                    offsetY = 0.012f * (0.5f + 0.5f * breath),
+                    scaleX = 1f - 0.006f * breath,
+                    scaleY = 1f + 0.014f * breath,
+                    scaleZ = 1f - 0.006f * breath,
+                    rotXDeg = tiltX,
+                    rotYDeg = 2.8f * sway,
+                    rotZDeg = 1.2f * sin(clockSec * 0.9f),
+                )
+            }
+        }
     }
 
     private fun computeBlinkWeight(): Float {
@@ -622,6 +770,12 @@ private class FilamentStageHolder(
         }
     }
 
+    private val rootTransformMatrix = FloatArray(16)
+    private var characterBaseScale: Float = 1f
+    private var characterBaseTx: Float = 0f
+    private var characterBaseTy: Float = 0f
+    private var characterBaseTz: Float = 0f
+
     fun loadCharacterGlb(buffer: ByteBuffer, @Suppress("UNUSED_PARAMETER") assetPath: String) {
         if (isDestroyed) return
         modelViewer.loadModelGlb(buffer)
@@ -639,6 +793,23 @@ private class FilamentStageHolder(
         controller.updateAvailableClips(clipIndices.keys)
 
         val asset = modelViewer.asset
+        if (asset != null) {
+            val box = asset.boundingBox
+            val cx = box.center[0]
+            val cz = box.center[2]
+            val minY = box.center[1] - box.halfExtent[1]
+            val height = (box.halfExtent[1] * 2f).coerceAtLeast(0.01f)
+            val targetHeightMeters = 2.02f
+            characterBaseScale = targetHeightMeters / height
+            characterBaseTx = -cx
+            characterBaseTy = -minY
+            characterBaseTz = -cz
+        } else {
+            characterBaseScale = 1f
+            characterBaseTx = 0f
+            characterBaseTy = 0f
+            characterBaseTz = 0f
+        }
         mouthEntity = asset?.getFirstEntityByName(NODE_MOUTH) ?: 0
         morphBindings = if (asset != null) discoverMorphBindings(engine, asset) else emptyList()
 
@@ -683,12 +854,42 @@ private class FilamentStageHolder(
     }
 
     private fun applyAnimationFrame(dtSec: Float) {
-        val animator = modelViewer.animator ?: return
+        val asset = modelViewer.asset ?: return
         val frame = controller.step(
             dtSec = dtSec,
             rawVoiceEnergy = voiceEnergyProvider(),
             clipDurations = clipDurations,
         )
+        val pose = if (clipIndices.isEmpty()) {
+            frame.proceduralPose
+        } else {
+            BabyRamStageController.ProceduralPose()
+        }
+        val tm = engine.transformManager
+        val rootInstance = tm.getInstance(asset.root)
+        if (rootInstance != 0) {
+            Matrix.setIdentityM(rootTransformMatrix, 0)
+            Matrix.translateM(rootTransformMatrix, 0, 0f, pose.offsetY, 0f)
+            Matrix.rotateM(rootTransformMatrix, 0, pose.rotYDeg, 0f, 1f, 0f)
+            Matrix.rotateM(rootTransformMatrix, 0, pose.rotZDeg, 0f, 0f, 1f)
+            Matrix.rotateM(rootTransformMatrix, 0, pose.rotXDeg, 1f, 0f, 0f)
+            Matrix.scaleM(
+                rootTransformMatrix,
+                0,
+                characterBaseScale * pose.scaleX,
+                characterBaseScale * pose.scaleY,
+                characterBaseScale * pose.scaleZ,
+            )
+            Matrix.translateM(
+                rootTransformMatrix,
+                0,
+                characterBaseTx,
+                characterBaseTy,
+                characterBaseTz,
+            )
+            tm.setTransform(rootInstance, rootTransformMatrix)
+        }
+        val animator = modelViewer.animator ?: return
         val currIdx = clipIndices[frame.currentClip] ?: clipIndices[BabyRamStageController.CLIP_IDLE]
         if (currIdx != null) {
             animator.applyAnimation(currIdx, frame.currentTimeSec)
@@ -933,16 +1134,27 @@ internal fun resolveCharacterAssetPath(context: Context): String {
     val entries = runCatching {
         context.assets.list(RamjiAppConfig.CHARACTER_ASSETS_DIR)
     }.getOrNull().orEmpty()
+    if (entries.any { it.equals("ramji_mobile.glb", ignoreCase = true) }) {
+        return RamjiAppConfig.MOBILE_CHARACTER_ASSET
+    }
     val preferredCustom = entries
-        .filter { it.endsWith(".glb", ignoreCase = true) && !it.equals("baby_ram.glb", ignoreCase = true) }
+        .filter {
+            it.endsWith(".glb", ignoreCase = true) &&
+                !it.equals("ramji_original.glb", ignoreCase = true) &&
+                !it.equals("baby_ram.glb", ignoreCase = true)
+        }
         .sorted()
         .firstOrNull()
-    return if (preferredCustom != null) {
-        "${RamjiAppConfig.CHARACTER_ASSETS_DIR}/$preferredCustom"
-    } else if (entries.any { it.equals("baby_ram.glb", ignoreCase = true) }) {
-        RamjiAppConfig.PLACEHOLDER_CHARACTER_ASSET
+    if (preferredCustom != null) {
+        return "${RamjiAppConfig.CHARACTER_ASSETS_DIR}/$preferredCustom"
+    }
+    val legacyEntries = runCatching {
+        context.assets.list("Character")
+    }.getOrNull().orEmpty()
+    return if (legacyEntries.any { it.equals("baby_ram.glb", ignoreCase = true) }) {
+        RamjiAppConfig.FALLBACK_CHARACTER_ASSET
     } else {
-        "baby_ram.glb"
+        RamjiAppConfig.MOBILE_CHARACTER_ASSET
     }
 }
 

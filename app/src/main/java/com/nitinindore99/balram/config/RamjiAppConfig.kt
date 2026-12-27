@@ -12,8 +12,9 @@ object RamjiAppConfig {
     const val DEFAULT_VOICE = "Fola"
     val AVAILABLE_VOICES = listOf("Fola", "Puck", "Achird", "Sulafat", "Leda", "Kore")
 
-    const val CHARACTER_ASSETS_DIR = "Character"
-    const val PLACEHOLDER_CHARACTER_ASSET = "Character/baby_ram.glb"
+    const val CHARACTER_ASSETS_DIR = "character"
+    const val MOBILE_CHARACTER_ASSET = "character/ramji_mobile.glb"
+    const val FALLBACK_CHARACTER_ASSET = "Character/baby_ram.glb"
     const val ENVIRONMENT_STAGE_ASSET = "Environment/ayodhya_stage.glb"
 
     const val DEVOTIONAL_DANCE_MIN_DURATION_MS = 16_000L

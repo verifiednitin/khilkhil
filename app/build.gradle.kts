@@ -85,6 +85,11 @@ android {
         compose = true
         buildConfig = true
     }
+
+    androidResources {
+        ignoreAssetsPattern =
+            "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!ramji_original.glb"
+    }
 }
 
 dependencies {
