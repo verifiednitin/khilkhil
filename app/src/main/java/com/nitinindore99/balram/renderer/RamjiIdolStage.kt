@@ -169,6 +169,15 @@ internal class BabyRamStageController {
     ): BodyTapEvent {
         val zone = CharacterHitZones.resolveBodyZone(normX, normY, aspect)
         val count = zoneCounters[zone] ?: 0
+        // Ignore extra triggers until the active one-shot reaction finishes
+        if (isOneShotPlaying || isDanceLocked) {
+            val activeZone = lastTappedZone ?: zone
+            val currentReaction = CharacterHitZones.pickRotatingReaction(
+                activeZone,
+                ((zoneCounters[activeZone] ?: 1) - 1).coerceAtLeast(0),
+            )
+            return BodyTapEvent(zone = activeZone, reaction = currentReaction)
+        }
         zoneCounters[zone] = count + 1
         val reaction = CharacterHitZones.pickRotatingReaction(zone, count)
 
@@ -204,14 +213,14 @@ internal class BabyRamStageController {
         currentTimeSec += dt
         if (currentLooping) {
             currentTimeSec %= currentDuration
-            // Lifelike periodic wave during calm idle moments
+            // Calm, unhurried idle gesture every 14.5s (no duplicate blink clip spam)
             if (!isDanceLocked && !isOneShotPlaying &&
                 currentClip == CLIP_IDLE &&
                 (currentMood == LordRamRenderer.Mood.IDLE || currentMood == LordRamRenderer.Mood.LISTENING) &&
                 clockSec >= nextIdleWaveAtSec
             ) {
-                nextIdleWaveAtSec = clockSec + 10.5f
-                val idleOptions = listOf(CLIP_LOOK_AROUND, CLIP_WAVE, CLIP_BLINK, CLIP_NOD)
+                nextIdleWaveAtSec = clockSec + 14.5f
+                val idleOptions = listOf(CLIP_LOOK_AROUND, CLIP_WAVE, CLIP_NOD)
                 val chosenIdle = idleOptions[idleGestureCycleIndex % idleOptions.size]
                 idleGestureCycleIndex += 1
                 val idleGesture = CharacterHitZones.resolveBestClip(
@@ -465,18 +474,19 @@ internal class BabyRamStageController {
     }
 
     private fun computeBlinkWeight(): Float {
-        if (clockSec >= nextIdleBlinkAtSec + 0.18f) {
-            nextIdleBlinkAtSec = clockSec + 3.4f
+        if (clockSec >= nextIdleBlinkAtSec + 0.24f) {
+            nextIdleBlinkAtSec = clockSec + 4.6f
             return 0f
         }
         val elapsedSinceStart = clockSec - nextIdleBlinkAtSec
         if (elapsedSinceStart < 0f) return 0f
-        val half = 0.09f
-        return if (elapsedSinceStart <= half) {
+        val half = 0.12f
+        val linear = if (elapsedSinceStart <= half) {
             (elapsedSinceStart / half).coerceIn(0f, 1f)
         } else {
             (1f - (elapsedSinceStart - half) / half).coerceIn(0f, 1f)
         }
+        return linear * linear * (3f - 2f * linear)
     }
 
     private fun startCrossFadeTo(
@@ -561,7 +571,7 @@ internal class BabyRamStageController {
             CLIP_DANCE_BHAJAN,
         )
 
-        const val CROSSFADE_DURATION_SEC = 0.35f
+        const val CROSSFADE_DURATION_SEC = 0.42f
         const val MOUTH_MAX_EXTRA_SCALE_Y = 3.0f
 
         private const val MAX_FRAME_STEP_SEC = 0.05f
@@ -1039,17 +1049,19 @@ private class FilamentStageHolder(
             val prevName = frame.prevClip
             val prevIdx = if (prevName != null) clipIndices[prevName] else null
             if (prevIdx != null && frame.crossFadeAlpha < 1f) {
-                animator.applyCrossFade(prevIdx, frame.prevTimeSec, frame.crossFadeAlpha)
+                val a = frame.crossFadeAlpha.coerceIn(0f, 1f)
+                val easedAlpha = a * a * (3f - 2f * a)
+                animator.applyCrossFade(prevIdx, frame.prevTimeSec, easedAlpha)
             }
             animator.updateBoneMatrices()
         }
 
-        // 1. Drive 52 ARKit blendshapes + Hindi visemes whenever present on character GLB
+        // Drive only verified non-distorting face morphs (eye blinks + clean vertical lip opening)
         if (morphBindings.isNotEmpty()) {
             applyMorphTargets(frame)
         }
 
-        // 2. Fallback node-scale lip-sync on "Mouth" node for lightweight GLB
+        // Fallback node-scale lip-sync on "Mouth" node for lightweight GLB
         val targetMouthY = frame.mouthScaleY
         if (targetMouthY != null && mouthEntity != 0) {
             val tm = engine.transformManager
@@ -1077,6 +1089,7 @@ private class FilamentStageHolder(
             val inst = rm.getInstance(binding.entity)
             if (inst == 0 || binding.totalTargets <= 0) continue
 
+            // All other targets remain strictly 0f to prevent cheek/lip distortion
             val weights = FloatArray(binding.totalTargets)
             fun setIfPresent(name: String, weight: Float) {
                 val idx = binding.nameToIndex[name.lowercase()] ?: return
@@ -1087,21 +1100,7 @@ private class FilamentStageHolder(
 
             setIfPresent("eyeBlinkLeft", frame.blinkWeight)
             setIfPresent("eyeBlinkRight", frame.blinkWeight)
-            setIfPresent("mouthSmileLeft", frame.smileWeight)
-            setIfPresent("mouthSmileRight", frame.smileWeight)
-            setIfPresent("cheekSquintLeft", frame.blushWeight * 0.7f)
-            setIfPresent("cheekSquintRight", frame.blushWeight * 0.7f)
-            setIfPresent("cheekPuff", frame.blushWeight * 0.35f)
             setIfPresent("jawOpen", frame.jawOpenWeight)
-
-            if (frame.jawOpenWeight > 0.04f) {
-                setIfPresent("viseme_aa", frame.jawOpenWeight * 0.85f)
-                setIfPresent("viseme_o", frame.visemeWave * 0.55f)
-                setIfPresent("viseme_ee", (1f - frame.visemeWave) * frame.jawOpenWeight * 0.45f)
-                setIfPresent("mouthFunnel", frame.visemeWave * 0.4f)
-            } else {
-                setIfPresent("viseme_sil", 0.6f)
-            }
             rm.setMorphWeights(inst, weights, 0)
         }
     }

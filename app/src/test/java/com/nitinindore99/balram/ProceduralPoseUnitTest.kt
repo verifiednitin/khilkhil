@@ -63,6 +63,8 @@ class ProceduralPoseUnitTest {
                 "Zone ${event.zone} should produce visible motion",
                 pose.offsetY > 0f || abs(pose.rotXDeg) > 0.1f || abs(pose.rotYDeg) > 0.1f || abs(pose.rotZDeg) > 0.1f,
             )
+            // Let the active one-shot reaction finish completely before next zone test
+            repeatStep(controller, steps = 50, dt = 0.045f, durations = emptyMap())
         }
         assertTrue("Expected multiple distinct zones along center vertical axis", triggeredZones.size >= 3)
 
