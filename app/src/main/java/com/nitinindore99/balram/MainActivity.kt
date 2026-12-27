@@ -643,6 +643,10 @@ private fun RamjiApp(activity: MainActivity) {
         if (text.isBlank() || text == lastHandledTranscript) return@LaunchedEffect
         lastHandledTranscript = text
 
+        if (liveState == GeminiLiveClient.ConnectionState.SPEAKING || ttsSpeaking) {
+            return@LaunchedEffect
+        }
+
         if (ContentGuardrails.isDisallowedTopic(text)) {
             geminiClient.sendTextPrompt(
                 "उपयोगकर्ता ने अनुचित या अमर्यादित बात कही। अत्यंत विनम्र व शांत स्वर में कहो: '${ContentGuardrails.POLITE_HINDI_REFUSAL}'",
@@ -657,6 +661,15 @@ private fun RamjiApp(activity: MainActivity) {
             OfflineVoiceCommand.OPEN_ABOUT -> openAboutByVoice()
             OfflineVoiceCommand.OPEN_SETTINGS -> openParentSettingsByVoice()
             OfflineVoiceCommand.OPEN_STORIES -> openStoriesLibraryByVoice()
+            OfflineVoiceCommand.ENCOURAGE_FOOD -> {
+                transientMood = LordRamRenderer.Mood.SPEAKING
+                reactionNonce += 1
+                geminiClient.sendTextPrompt(
+                    personalizeHindi(
+                        "बच्चे ने खाने के बारे में बात की। भोजन कभी न टालने और अभी प्यार से रोटी-सब्ज़ी, दाल-चावल या दूध खाने के लिए सरल और उत्साहित हिंदी में प्रेरित करो।"
+                    )
+                )
+            }
             OfflineVoiceCommand.CLOSE_PANEL -> {
                 showAboutDialog = false
                 showParentSettings = false
@@ -670,6 +683,7 @@ private fun RamjiApp(activity: MainActivity) {
     LaunchedEffect(
         activeScreen,
         liveMode,
+        liveState,
         micGranted,
         showParentSettings,
         showAboutDialog,
@@ -681,6 +695,7 @@ private fun RamjiApp(activity: MainActivity) {
     ) {
         if (activeScreen == ActiveScreen.HOME &&
             liveMode == LiveMode.NONE &&
+            liveState != GeminiLiveClient.ConnectionState.SPEAKING &&
             micGranted &&
             !showParentSettings &&
             !showAboutDialog &&
@@ -694,6 +709,9 @@ private fun RamjiApp(activity: MainActivity) {
             delay(900L)
             offlineSpeech.startListening(
                 onResultText = { spoken ->
+                    if (ttsSpeaking || liveState == GeminiLiveClient.ConnectionState.SPEAKING) {
+                        return@startListening
+                    }
                     if (ContentGuardrails.isDisallowedTopic(spoken)) {
                         triggerLocalPlay(
                             mood = LordRamRenderer.Mood.BLESSING,
@@ -712,6 +730,11 @@ private fun RamjiApp(activity: MainActivity) {
                         }
                         OfflineVoiceCommand.PLAY_RANDOM_STORY -> startRandomKidStory()
                         OfflineVoiceCommand.OPEN_STORIES -> openStoriesLibraryByVoice()
+                        OfflineVoiceCommand.ENCOURAGE_FOOD -> triggerLocalPlay(
+                            mood = LordRamRenderer.Mood.BLESSING,
+                            message = personalizeHindi("वाह! खाना कभी मत टालो — अभी ताज़ी रोटी-सब्ज़ी, दाल-चावल और दूध प्यार से खाओ, तभी तो खूब ताकत और मुस्कान आएगी!"),
+                            playChime = true,
+                        )
                         OfflineVoiceCommand.LAUGH -> triggerLocalPlay(
                             mood = LordRamRenderer.Mood.LAUGHING,
                             message = personalizeHindi(giggleGreeting),
@@ -736,7 +759,7 @@ private fun RamjiApp(activity: MainActivity) {
                         }
                         OfflineVoiceCommand.UNKNOWN_CHAT -> triggerLocalPlay(
                             mood = LordRamRenderer.Mood.SPEAKING,
-                            message = personalizeHindi("आपने कहा “$spoken” — बहुत अच्छा! आप “कहानी सुनाओ”, “नाचो” या “सवाल पूछो” भी बोल सकते हैं!"),
+                            message = personalizeHindi("आपने कहा “$spoken” — बहुत अच्छा! आप “कहानी सुनाओ”, “भजन पर नाचो” या “सवाल पूछो” भी बोल सकते हैं!"),
                             playChime = true,
                         )
                     }
@@ -855,25 +878,6 @@ private fun RamjiApp(activity: MainActivity) {
                     mood = effectiveMood,
                     voiceEnergy = effectiveEnergy,
                     isDancing = isDancing,
-                    onBodyTap = { bodyTap ->
-                        if (dailyLimitReached) return@RamjiIdolStage
-                        stopDevotionalDance()
-                        val reaction = bodyTap.reaction
-                        if (liveMode != LiveMode.NONE && isOnline) {
-                            transientMood = reaction.mood
-                            reactionNonce += 1
-                            geminiClient.sendTextPrompt(personalizeHindi(reaction.geminiPromptHint))
-                        } else {
-                            triggerLocalPlay(
-                                mood = reaction.mood,
-                                message = personalizeHindi(reaction.hindiSpeech),
-                                playChime = reaction.playChime,
-                            )
-                        }
-                    },
-                    onDoubleTapDance = {
-                        startDevotionalDance()
-                    },
                     modifier = Modifier
                         .fillMaxSize()
                         .semantics { contentDescription = ramjiCd },

@@ -288,7 +288,7 @@ class BalRamUnitTests {
             "FootTouch" to 2.0f,
             "Clap" to 1.8f,
             "Wave" to 1.8f,
-            "Spin" to 2.0f,
+            "DanceBhajan" to 2.4f,
             "Jump" to 1.4f,
             "Dance" to 2.4f,
             "Namaste" to 2.0f,
@@ -394,9 +394,19 @@ class BalRamUnitTests {
             OfflineVoiceCommand.DANCE,
             VoiceCommandRouter.classifyOfflineHindiCommand("रामजी अब नाचो"),
         )
+        assertEquals(
+            OfflineVoiceCommand.ENCOURAGE_FOOD,
+            VoiceCommandRouter.classifyOfflineHindiCommand("मुझे अभी खाना नहीं खाना"),
+        )
 
-        assertTrue(ParentSettingsStore.verifyMultiplicationChallenge(17, 6, "102"))
-        assertFalse(ParentSettingsStore.verifyMultiplicationChallenge(17, 6, "100"))
+        // Multiplication tables must never exceed 10 and stay simple
+        repeat(500) {
+            val ch = ParentSettingsStore.generateMultiplicationChallenge()
+            assertTrue("Factor a=${ch.a} must be in 2..10", ch.a in 2..10)
+            assertTrue("Factor b=${ch.b} must be in 2..5", ch.b in 2..5)
+        }
+        assertTrue(ParentSettingsStore.verifyMultiplicationChallenge(8, 4, "32"))
+        assertFalse(ParentSettingsStore.verifyMultiplicationChallenge(8, 4, "30"))
 
         val controller = BabyRamStageController()
         controller.setDancing(true)
@@ -404,9 +414,16 @@ class BalRamUnitTests {
         assertEquals("Dance", danceFrame.currentClip)
         controller.setDancing(false)
 
-        val json = JSONObject(GeminiLiveProtocol.buildSetupJson(modelName = "gemini-4-live"))
-        assertEquals("models/gemini-4-live", json.getJSONObject("setup").getString("model"))
-        val decls = json.getJSONObject("setup").getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations")
+        val setupRoot = JSONObject(GeminiLiveProtocol.buildSetupJson(modelName = "gemini-4-live"))
+        val setupObj = setupRoot.getJSONObject("setup")
+        assertEquals("models/gemini-4-live", setupObj.getString("model"))
+        assertEquals(
+            "NO_INTERRUPTION",
+            setupObj.getJSONObject("realtimeInputConfig").getString("activityHandling"),
+        )
+        val sysInstr = GeminiLiveProtocol.buildRamjiSystemInstruction()
+        assertTrue(sysInstr.contains("खाना") && sysInstr.contains("मत टालना"))
+        val decls = setupObj.getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations")
         val names = (0 until decls.length()).map { decls.getJSONObject(it).getString("name") }
         assertTrue(names.contains("start_devotional_dance"))
     }

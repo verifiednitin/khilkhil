@@ -15,6 +15,7 @@ enum class OfflineVoiceCommand {
     DANCE,
     LAUGH,
     BLESSING,
+    ENCOURAGE_FOOD,
     ASK_QUESTION,
     ENABLE_CAMERA,
     OPEN_STORIES,
@@ -50,6 +51,11 @@ object VoiceCommandRouter {
                     OfflineVoiceCommand.PLAY_RANDOM_STORY
                 }
             }
+            text.contains("खाना") || text.contains("भोजन") || text.contains("रोटी") ||
+                text.contains("दाल") || text.contains("सब्ज़ी") || text.contains("सब्जी") ||
+                text.contains("दूध") || text.contains("भूख") || text.contains("khana") ||
+                text.contains("bhojan") || text.contains("food") || text.contains("eat") ->
+                OfflineVoiceCommand.ENCOURAGE_FOOD
             text.contains("हँस") || text.contains("हंस") || text.contains("hans") ||
                 text.contains("laugh") || text.contains("joke") ->
                 OfflineVoiceCommand.LAUGH

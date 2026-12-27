@@ -26,10 +26,10 @@ object RamjiQuestionEngine {
         ),
         KidQuestion(
             id = "ask_food",
-            hindiText = "क्या आपने खाना खाया?",
+            hindiText = "क्या आपने पूरा खाना खाया? चलो बढ़िया खाना खाओ!",
             geminiInstructionPrompt =
-                "Ask lovingly in everyday Hindi: 'अच्छा बताओ बेटा, क्या आपने खाना खाया? आज क्या यम्मी खाया?' Then listen.",
-            quickRepliesHindi = listOf("हाँ, खाना खा लिया!", "अभी खाने जा रहा हूँ"),
+                "Ask lovingly and encouragingly in everyday Hindi: 'अरे बेटा, क्या आपने गरम-गरम खाना खाया? दाल-चावल, रोटी-सब्ज़ी और फल खाने से शरीर एकदम तंदुरुस्त और फुर्तीला बनता है — खाना कभी मत टालना! चलो बताओ आज क्या खाया?' Listen and praise or gently inspire them to eat right away.",
+            quickRepliesHindi = listOf("हाँ, पूरा खाना खा लिया!", "अभी खाने जा रहा हूँ!"),
         ),
         KidQuestion(
             id = "ask_mom_story",

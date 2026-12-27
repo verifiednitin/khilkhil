@@ -225,8 +225,8 @@ class ParentSettingsStore(context: Context) {
         fun currentDayKey(): String = LocalDate.now().toString()
 
         fun generateMultiplicationChallenge(random: Random = Random.Default): MathGateChallenge {
-            val a = random.nextInt(11, 20)
-            val b = random.nextInt(4, 10)
+            val a = random.nextInt(2, 11) // 2..10 (strictly tables <= 10)
+            val b = random.nextInt(2, 6)  // 2..5 (simple mental math for parents)
             return MathGateChallenge(a = a, b = b)
         }
 

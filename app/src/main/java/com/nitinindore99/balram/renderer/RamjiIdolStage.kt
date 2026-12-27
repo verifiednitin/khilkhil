@@ -27,11 +27,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.android.filament.ColorGrading
 import com.google.android.filament.Colors
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.IndirectLight
+import com.google.android.filament.LightManager
 import com.google.android.filament.Texture
+import com.google.android.filament.ToneMapper
 import com.google.android.filament.View
 import com.google.android.filament.android.UiHelper
 import com.google.android.filament.gltfio.AssetLoader
@@ -46,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -129,11 +133,11 @@ internal class BabyRamStageController {
         isDanceLocked = dancing
         if (dancing) {
             activeExpression = FacialExpressionPreset.HAPPY_CLAP
-            val orderedDances = listOf(CLIP_DANCE, CLIP_DANCE_FOLK, CLIP_SPIN)
+            val orderedDances = listOf(CLIP_DANCE, CLIP_DANCE_FOLK, CLIP_DANCE_BHAJAN)
             val chosen = orderedDances[danceCycleIndex % orderedDances.size]
             danceCycleIndex += 1
             activeDanceClip = CharacterHitZones.resolveBestClip(
-                listOf(chosen, CLIP_DANCE, CLIP_SPIN, CLIP_WAVE),
+                listOf(chosen, CLIP_DANCE, CLIP_DANCE_BHAJAN, CLIP_WAVE),
                 availableClipNames,
             )
             startCrossFadeTo(activeDanceClip, loop = true, oneShot = false)
@@ -532,7 +536,7 @@ internal class BabyRamStageController {
         const val CLIP_TALK = "Talk"
         const val CLIP_DANCE = "Dance"
         const val CLIP_DANCE_FOLK = "DanceFolk"
-        const val CLIP_SPIN = "Spin"
+        const val CLIP_DANCE_BHAJAN = "DanceBhajan"
 
         private val DEFAULT_CLIP_SET = setOf(
             CLIP_IDLE,
@@ -554,7 +558,7 @@ internal class BabyRamStageController {
             CLIP_TALK,
             CLIP_DANCE,
             CLIP_DANCE_FOLK,
-            CLIP_SPIN,
+            CLIP_DANCE_BHAJAN,
         )
 
         const val CROSSFADE_DURATION_SEC = 0.35f
@@ -715,6 +719,8 @@ private class FilamentStageHolder(
     private val modelViewer: ModelViewer
     private val cubemapTexture: Texture
     private val indirectLight: IndirectLight
+    private var colorGrading: ColorGrading? = null
+    private val extraLightEntities = mutableListOf<Int>()
 
     // Dedicated loader for optional 3D Ayodhya Courtyard environment asset
     private var envMaterialProvider: UbershaderProvider? = null
@@ -787,6 +793,49 @@ private class FilamentStageHolder(
             cameraFar = 50f
             view.blendMode = View.BlendMode.TRANSLUCENT
             view.isPostProcessingEnabled = true
+            view.renderQuality = View.RenderQuality().apply {
+                hdrColorBuffer = View.QualityLevel.HIGH
+            }
+            view.setShadowingEnabled(true)
+            view.setShadowType(View.ShadowType.DPCF)
+            view.softShadowOptions = View.SoftShadowOptions().apply {
+                penumbraScale = 1.6f
+                penumbraRatioScale = 1.8f
+            }
+            view.multiSampleAntiAliasingOptions = View.MultiSampleAntiAliasingOptions().apply {
+                enabled = true
+                sampleCount = 4
+            }
+            view.antiAliasing = View.AntiAliasing.FXAA
+            view.dithering = View.Dithering.TEMPORAL
+            view.ambientOcclusionOptions = View.AmbientOcclusionOptions().apply {
+                enabled = true
+                aoType = View.AmbientOcclusionOptions.AmbientOcclusionType.SAO
+                quality = View.QualityLevel.HIGH
+                upsampling = View.QualityLevel.HIGH
+                lowPassFilter = View.QualityLevel.MEDIUM
+                radius = 0.30f
+                intensity = 1.18f
+                power = 1.25f
+                bias = 0.0005f
+            }
+            view.bloomOptions = View.BloomOptions().apply {
+                enabled = true
+                strength = 0.16f
+                highlight = 1000f
+                threshold = true
+                quality = View.QualityLevel.MEDIUM
+                levels = 5
+            }
+            colorGrading = ColorGrading.Builder()
+                .quality(ColorGrading.QualityLevel.HIGH)
+                .toneMapper(ToneMapper.ACES())
+                .contrast(1.06f)
+                .vibrance(1.08f)
+                .saturation(1.04f)
+                .build(engine).also { cg ->
+                    view.colorGrading = cg
+                }
             renderer.clearOptions = renderer.clearOptions.apply {
                 clear = true
                 clearColor[0] = 0f
@@ -796,12 +845,12 @@ private class FilamentStageHolder(
             }
         }
 
-        configureLights(engine, modelViewer).also { (cube, ibl) ->
+        configureLights(engine, modelViewer, extraLightEntities).also { (cube, ibl) ->
             cubemapTexture = cube
             indirectLight = ibl
         }
 
-        installTouchAndSurfaceListeners(context)
+        installTouchAndSurfaceListeners()
         choreographer.postFrameCallback(frameCallback)
     }
 
@@ -815,6 +864,32 @@ private class FilamentStageHolder(
             if (asset != null) {
                 resLoader.loadResources(asset)
                 asset.releaseSourceData()
+                // Scale Ayodhya courtyard uniformly (~1.82x) so the marble lotus dais and Torana arch
+                // proportionally frame 2.02 m Bal Ram while keeping the dais top flush at y ≈ 0.
+                val tm = engine.transformManager
+                val rootInst = tm.getInstance(asset.root)
+                if (rootInst != 0) {
+                    val s = STAGE_WORLD_SCALE
+                    tm.setTransform(
+                        rootInst,
+                        floatArrayOf(
+                            s, 0f, 0f, 0f,
+                            0f, s, 0f, 0f,
+                            0f, 0f, s, 0f,
+                            0f, 0f, 0f, 1f,
+                        ),
+                    )
+                }
+                val rm = engine.renderableManager
+                for (entity in asset.renderableEntities) {
+                    if (rm.hasComponent(entity)) {
+                        val inst = rm.getInstance(entity)
+                        if (inst != 0) {
+                            rm.setReceiveShadows(inst, true)
+                            rm.setCastShadows(inst, true)
+                        }
+                    }
+                }
                 modelViewer.scene.addEntities(asset.entities)
                 envMaterialProvider = matProvider
                 envAssetLoader = loader
@@ -862,6 +937,18 @@ private class FilamentStageHolder(
             characterBaseTx = -cx
             characterBaseTy = -minY
             characterBaseTz = -cz
+
+            val rm = engine.renderableManager
+            for (entity in asset.renderableEntities) {
+                if (rm.hasComponent(entity)) {
+                    val inst = rm.getInstance(entity)
+                    if (inst != 0) {
+                        rm.setCastShadows(inst, true)
+                        rm.setReceiveShadows(inst, true)
+                        rm.setScreenSpaceContactShadows(inst, true)
+                    }
+                }
+            }
         } else {
             characterBaseScale = 1f
             characterBaseTx = 0f
@@ -902,6 +989,18 @@ private class FilamentStageHolder(
         runCatching { envAssetLoader?.destroy() }
         runCatching { envMaterialProvider?.destroyMaterials() }
         runCatching { envMaterialProvider?.destroy() }
+
+        for (lightEntity in extraLightEntities) {
+            runCatching { modelViewer.scene.removeEntity(lightEntity) }
+            runCatching { engine.destroyEntity(lightEntity) }
+            runCatching { EntityManager.get().destroy(lightEntity) }
+        }
+        extraLightEntities.clear()
+        colorGrading?.let { cg ->
+            runCatching { modelViewer.view.colorGrading = null }
+            runCatching { engine.destroyColorGrading(cg) }
+        }
+        colorGrading = null
 
         runCatching { modelViewer.scene.indirectLight = null }
         runCatching { engine.destroyIndirectLight(indirectLight) }
@@ -1022,50 +1121,9 @@ private class FilamentStageHolder(
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun installTouchAndSurfaceListeners(context: Context) {
-        val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
-        var downX = 0f
-        var downY = 0f
-        var downTimeMs = 0L
-        var lastTapUpAtMs = 0L
-        var isDragging = false
-
-        textureView.setOnTouchListener { view, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = event.x
-                    downY = event.y
-                    downTimeMs = event.eventTime
-                    isDragging = false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = abs(event.x - downX)
-                    val dy = abs(event.y - downY)
-                    if (dx > touchSlop * 2f || dy > touchSlop * 2f) {
-                        isDragging = true
-                    }
-                }
-                MotionEvent.ACTION_UP -> {
-                    val elapsedMs = event.eventTime - downTimeMs
-                    if (!isDragging && elapsedMs < 450L && view.width > 0 && view.height > 0) {
-                        val gapSinceLastTap = event.eventTime - lastTapUpAtMs
-                        if (gapSinceLastTap in 1L..340L) {
-                            lastTapUpAtMs = 0L
-                            controller.setDancing(true)
-                            onDoubleTapCallback()
-                        } else {
-                            lastTapUpAtMs = event.eventTime
-                            val normX = (event.x / view.width.toFloat()).coerceIn(0f, 1f)
-                            val normY = (event.y / view.height.toFloat()).coerceIn(0f, 1f)
-                            val aspect = view.width.toFloat() / view.height.toFloat().coerceAtLeast(1f)
-                            val bodyTap = controller.triggerBodyTap(normX, normY, aspect)
-                            onBodyTapCallback(bodyTap)
-                        }
-                    }
-                }
-            }
-            true
-        }
+    private fun installTouchAndSurfaceListeners() {
+        // Touch reactions & camera panning are intentionally disabled: dance/chat are voice-driven only.
+        textureView.setOnTouchListener(null)
 
         val existingListener = textureView.surfaceTextureListener
         if (existingListener != null) {
@@ -1091,6 +1149,7 @@ private class FilamentStageHolder(
 
     companion object {
         private const val NODE_MOUTH = "Mouth"
+        private const val STAGE_WORLD_SCALE = 1.82f
 
         private fun discoverMorphBindings(engine: Engine, asset: FilamentAsset): List<MorphBinding> {
             val rm = engine.renderableManager
@@ -1117,6 +1176,7 @@ private class FilamentStageHolder(
         private fun configureLights(
             engine: Engine,
             modelViewer: ModelViewer,
+            extraLightsOut: MutableList<Int>,
         ): Pair<Texture, IndirectLight> {
             val lm = engine.lightManager
             val lightInst = lm.getInstance(modelViewer.light)
@@ -1124,36 +1184,105 @@ private class FilamentStageHolder(
                 val warmDir = Colors.toLinear(
                     Colors.RgbType.SRGB,
                     1.0f,
-                    0xF2 / 255f,
-                    0xD6 / 255f,
+                    0xF0 / 255f,
+                    0xCE / 255f,
                 )
                 lm.setColor(lightInst, warmDir[0], warmDir[1], warmDir[2])
-                lm.setIntensity(lightInst, 94_000f)
-                val dx = -2.0f
-                val dy = -2.8f
-                val dz = -5.0f
+                lm.setIntensity(lightInst, 96_000f)
+                val dx = -0.34f
+                val dy = -0.58f
+                val dz = -0.74f
                 val len = sqrt(dx * dx + dy * dy + dz * dz)
                 lm.setDirection(lightInst, dx / len, dy / len, dz / len)
-                lm.setShadowCaster(lightInst, false)
+                lm.setShadowCaster(lightInst, true)
             }
 
+            // Cool dawn sky rim light highlighting hair, crown filigree, and shoulders
+            val rimEntity = EntityManager.get().create()
+            val coolSky = Colors.toLinear(Colors.RgbType.SRGB, 0.78f, 0.88f, 1.0f)
+            val rx = 0.56f; val ry = -0.44f; val rz = 0.70f
+            val rLen = sqrt(rx * rx + ry * ry + rz * rz)
+            LightManager.Builder(LightManager.Type.DIRECTIONAL)
+                .color(coolSky[0], coolSky[1], coolSky[2])
+                .intensity(28_000f)
+                .direction(rx / rLen, ry / rLen, rz / rLen)
+                .castShadows(false)
+                .build(engine, rimEntity)
+            modelViewer.scene.addEntity(rimEntity)
+            extraLightsOut.add(rimEntity)
+
+            // Warm courtyard oil-diya upward bounce lighting gently illuminating Bal Ram's smiling face
+            val diyaEntity = EntityManager.get().create()
+            val diyaGold = Colors.toLinear(Colors.RgbType.SRGB, 1.0f, 0.82f, 0.54f)
+            LightManager.Builder(LightManager.Type.POINT)
+                .color(diyaGold[0], diyaGold[1], diyaGold[2])
+                .intensity(22_000f)
+                .position(0.0f, 0.95f, 2.05f)
+                .falloff(9.5f)
+                .castShadows(false)
+                .build(engine, diyaEntity)
+            modelViewer.scene.addEntity(diyaEntity)
+            extraLightsOut.add(diyaEntity)
+
+            // 32x32 golden-hour Ayodhya courtyard environment cubemap for lush PBR reflections on gold/marble
+            val faceSize = 32
             val cubemap = Texture.Builder()
-                .width(1)
-                .height(1)
+                .width(faceSize)
+                .height(faceSize)
                 .levels(1)
                 .format(Texture.InternalFormat.SRGB8_A8)
                 .sampler(Texture.Sampler.SAMPLER_CUBEMAP)
                 .build(engine)
 
+            val faceBytes = ByteArray(faceSize * faceSize * 4)
             for (face in Texture.CubemapFace.entries) {
-                val rgba = when (face) {
-                    Texture.CubemapFace.POSITIVE_Y -> byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFA.toByte(), 0xFF.toByte())
-                    Texture.CubemapFace.NEGATIVE_Y -> byteArrayOf(0xB0.toByte(), 0x78.toByte(), 0x30.toByte(), 0xFF.toByte())
-                    Texture.CubemapFace.NEGATIVE_Z -> byteArrayOf(0xEB.toByte(), 0xCD.toByte(), 0x91.toByte(), 0xFF.toByte())
-                    else -> byteArrayOf(0xFF.toByte(), 0xF3.toByte(), 0xD2.toByte(), 0xFF.toByte())
+                var p = 0
+                for (py in 0 until faceSize) {
+                    val v = 1f - 2f * ((py + 0.5f) / faceSize)
+                    for (px in 0 until faceSize) {
+                        val u = 2f * ((px + 0.5f) / faceSize) - 1f
+                        val (vx, vy, vz) = when (face) {
+                            Texture.CubemapFace.POSITIVE_X -> Triple(1f, v, -u)
+                            Texture.CubemapFace.NEGATIVE_X -> Triple(-1f, v, u)
+                            Texture.CubemapFace.POSITIVE_Y -> Triple(u, 1f, -v)
+                            Texture.CubemapFace.NEGATIVE_Y -> Triple(u, -1f, v)
+                            Texture.CubemapFace.POSITIVE_Z -> Triple(u, v, 1f)
+                            Texture.CubemapFace.NEGATIVE_Z -> Triple(-u, v, -1f)
+                        }
+                        val invL = 1f / sqrt(vx * vx + vy * vy + vz * vz)
+                        val nx = vx * invL
+                        val ny = vy * invL
+                        val nz = vz * invL
+
+                        // Upper sky dome (dawn sapphire -> peach horizon) vs sunlit sandstone/marble courtyard ground
+                        var r: Float
+                        var g: Float
+                        var b: Float
+                        if (ny >= 0f) {
+                            val horizon = (1f - ny).let { it * it }
+                            r = 0.44f + 0.54f * horizon
+                            g = 0.62f + 0.24f * horizon
+                            b = 0.88f - 0.34f * horizon
+                            // Warm golden morning sun glow toward +Z/+X upper quadrant
+                            val sunDot = max(0f, nx * 0.35f + ny * 0.55f + nz * 0.75f)
+                            val sunGlow = exp((-3.0f * (1f - sunDot)).toDouble()).toFloat() * 0.38f
+                            r = (r + sunGlow).coerceIn(0f, 1f)
+                            g = (g + sunGlow * 0.85f).coerceIn(0f, 1f)
+                            b = (b + sunGlow * 0.45f).coerceIn(0f, 1f)
+                        } else {
+                            val gMix = (-ny).coerceIn(0f, 1f)
+                            r = 0.88f - 0.24f * gMix
+                            g = 0.72f - 0.25f * gMix
+                            b = 0.50f - 0.22f * gMix
+                        }
+                        faceBytes[p++] = (r * 255f).toInt().coerceIn(0, 255).toByte()
+                        faceBytes[p++] = (g * 255f).toInt().coerceIn(0, 255).toByte()
+                        faceBytes[p++] = (b * 255f).toInt().coerceIn(0, 255).toByte()
+                        faceBytes[p++] = 0xFF.toByte()
+                    }
                 }
-                val direct = ByteBuffer.allocateDirect(4).apply {
-                    put(rgba)
+                val direct = ByteBuffer.allocateDirect(faceBytes.size).apply {
+                    put(faceBytes)
                     rewind()
                 }
                 cubemap.setImage(
@@ -1162,23 +1291,24 @@ private class FilamentStageHolder(
                     0,
                     0,
                     face.ordinal,
-                    1,
-                    1,
+                    faceSize,
+                    faceSize,
                     1,
                     Texture.PixelBufferDescriptor(direct, Texture.Format.RGBA, Texture.Type.UBYTE),
                 )
             }
 
+            // Directional 3-band spherical harmonic irradiance (L0 warm ambient + L1 sky-vs-ground bounce)
             val irradianceSh = FloatArray(27).apply {
-                this[0] = 0.86f
-                this[1] = 0.76f
-                this[2] = 0.58f
+                this[0] = 0.84f; this[1] = 0.76f; this[2] = 0.64f  // L00 uniform warmth
+                this[3] = 0.14f; this[4] = 0.10f; this[5] = 0.05f  // L1-1 vertical sky/ground gradient
+                this[6] = 0.10f; this[7] = 0.12f; this[8] = 0.16f  // L10 cool sky tint
             }
 
             val ibl = IndirectLight.Builder()
                 .irradiance(3, irradianceSh)
                 .reflections(cubemap)
-                .intensity(38_000f)
+                .intensity(42_000f)
                 .build(engine)
 
             modelViewer.scene.indirectLight = ibl

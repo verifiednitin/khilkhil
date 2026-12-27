@@ -131,11 +131,31 @@ class ProceduralPoseUnitTest {
             "Idle", "LookAround", "Blink", "Wave", "Namaste", "Blessing",
             "Clap", "Nod", "ShakeHead", "Laugh", "Shy", "TummyTickle",
             "HeadTouch", "FootTouch", "Jump", "Sit", "Talk",
-            "Dance", "DanceFolk", "Spin",
+            "Dance", "DanceFolk", "DanceBhajan",
         )
         for (clip in expectedClips) {
             assertTrue("Missing animation '$clip' in GLB JSON", gltfJson.contains("\"name\":\"$clip\""))
         }
+        assertTrue("Circular Spin clip must be removed", !gltfJson.contains("\"name\":\"Spin\""))
+        assertTrue("Expected sparse morph targets for high-poly optimization", gltfJson.contains("\"sparse\""))
+    }
+
+    @Test
+    fun stageGlbContainsDetailedPbrTexturesAndMaterials() {
+        val stageGlb = listOf(
+            File("src/main/assets/Environment/ayodhya_stage.glb"),
+            File("app/src/main/assets/Environment/ayodhya_stage.glb"),
+        ).firstOrNull { it.exists() }
+        assertTrue("ayodhya_stage.glb should exist in assets/Environment", stageGlb != null)
+        val sizeBytes = stageGlb!!.length()
+        assertTrue("Stage GLB ($sizeBytes bytes) should contain rich PBR textures (>500 KB, <8 MB)", sizeBytes in 500_000L..(8L * 1024L * 1024L))
+        val raw = stageGlb.readBytes()
+        val jsonLen = ByteBuffer.wrap(raw, 12, 4).order(ByteOrder.LITTLE_ENDIAN).int
+        val stageJson = String(raw, 20, jsonLen, Charsets.UTF_8)
+        for (mat in listOf("MarbleLotusDais", "CarvedSandstone", "TempleGoldBrass", "MarigoldJasmineGarland", "DiyaFlameGlow", "AyodhyaSkyBackdrop")) {
+            assertTrue("Missing PBR stage material $mat", stageJson.contains(mat))
+        }
+        assertTrue("Stage GLB must embed PBR images", stageJson.contains("\"images\""))
     }
 
     @Test
@@ -160,7 +180,7 @@ class ProceduralPoseUnitTest {
             BabyRamStageController.CLIP_TALK,
             BabyRamStageController.CLIP_DANCE,
             BabyRamStageController.CLIP_DANCE_FOLK,
-            BabyRamStageController.CLIP_SPIN,
+            BabyRamStageController.CLIP_DANCE_BHAJAN,
         )
         val controller = BabyRamStageController()
         controller.updateAvailableClips(allClips)
@@ -192,7 +212,7 @@ class ProceduralPoseUnitTest {
         assertEquals(null, settled.prevClip)
         assertEquals(1f, settled.crossFadeAlpha, 0.001f)
 
-        // Double-tap dances rotate across all 3 dances
+        // Voice-triggered dances rotate cleanly across 3 forward-facing Bhajan dances (never Spin!)
         val seenDances = mutableSetOf<String>()
         repeat(3) {
             controller.setDancing(true)
@@ -203,7 +223,7 @@ class ProceduralPoseUnitTest {
             setOf(
                 BabyRamStageController.CLIP_DANCE,
                 BabyRamStageController.CLIP_DANCE_FOLK,
-                BabyRamStageController.CLIP_SPIN,
+                BabyRamStageController.CLIP_DANCE_BHAJAN,
             ),
             seenDances,
         )

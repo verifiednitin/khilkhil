@@ -507,9 +507,47 @@ fun ParentSettingsDialog(
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,
                             )
+                        }
+                    }
+
+                    // About / Developer Info Card inside Settings
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFFFFDF8),
+                        border = BorderStroke(1.dp, Color(0xFFE7C16B)),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_about_heading),
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF4A2506),
+                                fontSize = 14.sp,
+                            )
+                            Text(
+                                text = stringResource(R.string.about_developer_name_line),
+                                color = Color(0xFF5D3A1A),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = stringResource(R.string.about_developer_github_line),
+                                color = Color(0xFF5D3A1A),
+                                fontSize = 13.sp,
+                            )
+                            Text(
+                                text = stringResource(R.string.about_developer_mail_line),
+                                color = Color(0xFF5D3A1A),
+                                fontSize = 13.sp,
+                            )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • ${stringResource(R.string.about_github)}",
+                                text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                                 color = Color(0xFF8C5828),
                                 fontSize = 11.sp,
                             )

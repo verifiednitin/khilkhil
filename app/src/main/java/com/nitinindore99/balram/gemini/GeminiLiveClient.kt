@@ -207,16 +207,19 @@ class GeminiLiveClient(
                 }
                 is GeminiLiveProtocol.ServerEvent.ToolCallCancellation -> Unit
                 GeminiLiveProtocol.ServerEvent.Interrupted -> {
-                    audioPipeline.flushPlayback()
-                    _voiceEnergy.value = 0f
-                    _state.value = ConnectionState.LISTENING
+                    // Interruption disabled while answering so Ramji finishes his reply calmly
                     _lastActivityAtMs.value = System.currentTimeMillis()
                 }
                 GeminiLiveProtocol.ServerEvent.TurnComplete -> {
-                    _voiceEnergy.value = 0f
-                    _lastActivityAtMs.value = System.currentTimeMillis()
-                    if (_state.value == ConnectionState.SPEAKING) {
-                        _state.value = ConnectionState.LISTENING
+                    scope.launch(Dispatchers.IO) {
+                        while (audioPipeline.isSpeakerBusy() && setupReady) {
+                            kotlinx.coroutines.delay(50L)
+                        }
+                        _voiceEnergy.value = 0f
+                        _lastActivityAtMs.value = System.currentTimeMillis()
+                        if (_state.value == ConnectionState.SPEAKING) {
+                            _state.value = ConnectionState.LISTENING
+                        }
                     }
                 }
                 GeminiLiveProtocol.ServerEvent.GoAway -> {
@@ -234,7 +237,10 @@ class GeminiLiveClient(
         captureJob?.cancel()
         captureJob = scope.launch(Dispatchers.IO) {
             audioPipeline.captureMicLoop { pcmBytes, micRms ->
-                if (setupReady) {
+                if (setupReady &&
+                    _state.value != ConnectionState.SPEAKING &&
+                    !audioPipeline.isSpeakerBusy()
+                ) {
                     if (micRms > 0.12f) {
                         _lastActivityAtMs.value = System.currentTimeMillis()
                     }

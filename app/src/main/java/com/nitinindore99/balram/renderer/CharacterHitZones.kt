@@ -81,7 +81,7 @@ object CharacterHitZones {
             ),
             BodyReactionSpec(
                 zone = BodyZone.BELLY,
-                preferredClips = listOf(BabyRamStageController.CLIP_DANCE, BabyRamStageController.CLIP_TUMMY_TICKLE, BabyRamStageController.CLIP_SPIN),
+                preferredClips = listOf(BabyRamStageController.CLIP_DANCE, BabyRamStageController.CLIP_TUMMY_TICKLE, BabyRamStageController.CLIP_DANCE_BHAJAN),
                 expression = FacialExpressionPreset.HAPPY_CLAP,
                 hindiSpeech = "अरे अरे! अब बस कीजिए, मैं तो हँस-हँस कर नाचने लगा!",
                 geminiPromptHint = "हँसते हुए मज़ाकिया अंदाज़ में सरल हिंदी में कहो कि आपको बहुत खुशी हो रही है।",
@@ -121,7 +121,7 @@ object CharacterHitZones {
         BodyZone.HANDS to listOf(
             BodyReactionSpec(
                 zone = BodyZone.HANDS,
-                preferredClips = listOf(BabyRamStageController.CLIP_CLAP, BabyRamStageController.CLIP_WAVE, BabyRamStageController.CLIP_SPIN),
+                preferredClips = listOf(BabyRamStageController.CLIP_CLAP, BabyRamStageController.CLIP_WAVE, BabyRamStageController.CLIP_DANCE_BHAJAN),
                 expression = FacialExpressionPreset.HAPPY_CLAP,
                 hindiSpeech = "ताली बजाओ! शाबाश, बहुत बढ़िया दोस्त!",
                 geminiPromptHint = "उपयोगकर्ता ने आपका हाथ पकड़ा! खुश होकर ताली देते हुए सरल हिंदी में उत्साहित बात बोलो।",
@@ -130,7 +130,7 @@ object CharacterHitZones {
             ),
             BodyReactionSpec(
                 zone = BodyZone.HANDS,
-                preferredClips = listOf(BabyRamStageController.CLIP_WAVE, BabyRamStageController.CLIP_SPIN, BabyRamStageController.CLIP_CLAP),
+                preferredClips = listOf(BabyRamStageController.CLIP_WAVE, BabyRamStageController.CLIP_DANCE_BHAJAN, BabyRamStageController.CLIP_CLAP),
                 expression = FacialExpressionPreset.SMILE_WARM,
                 hindiSpeech = "नमस्ते मित्र! चलो साथ मिलकर हाथ हिलाते हैं!",
                 geminiPromptHint = "प्यार से हाथ हिलाकर सरल हिंदी में पूछो कि आज क्या नया किया।",
@@ -253,9 +253,9 @@ object CharacterHitZones {
             ),
             BodyReactionSpec(
                 zone = BodyZone.FEET,
-                preferredClips = listOf(BabyRamStageController.CLIP_SPIN, BabyRamStageController.CLIP_DANCE, BabyRamStageController.CLIP_FOOT_TOUCH),
+                preferredClips = listOf(BabyRamStageController.CLIP_DANCE_BHAJAN, BabyRamStageController.CLIP_DANCE, BabyRamStageController.CLIP_FOOT_TOUCH),
                 expression = FacialExpressionPreset.HAPPY_CLAP,
-                hindiSpeech = "खुशियों भरा घूमर! आप हमेशा ऐसे ही आनंद में रहिए!",
+                hindiSpeech = "सुंदर भजन नृत्य! आप हमेशा ऐसे ही आनंद में रहिए!",
                 geminiPromptHint = "प्रसन्न मन से छोटी मंगल बात कहो।",
                 mood = LordRamRenderer.Mood.LAUGHING,
                 playChime = true,

@@ -35,6 +35,9 @@ class LiveAudioPipeline {
     private var player: AudioTrack? = null
     private val playerLock = Any()
 
+    @Volatile
+    private var playbackBusyUntilMs = 0L
+
     fun startPlayback() {
         synchronized(playerLock) {
             if (player != null) return
@@ -68,6 +71,11 @@ class LiveAudioPipeline {
 
     fun playPcm24k(pcmBytes: ByteArray): Float {
         if (pcmBytes.isEmpty()) return 0f
+        // 24 kHz mono 16-bit PCM = 48,000 bytes/sec = 48 bytes/ms
+        val durationMs = (pcmBytes.size / 48L).coerceAtLeast(25L)
+        val now = System.currentTimeMillis()
+        val baseEnd = maxOf(now, playbackBusyUntilMs)
+        playbackBusyUntilMs = baseEnd + durationMs + 140L
         synchronized(playerLock) {
             if (player == null) startPlayback()
             player?.write(pcmBytes, 0, pcmBytes.size)
@@ -75,7 +83,10 @@ class LiveAudioPipeline {
         return computePcm16Rms(pcmBytes)
     }
 
+    fun isSpeakerBusy(): Boolean = System.currentTimeMillis() < playbackBusyUntilMs
+
     fun flushPlayback() {
+        playbackBusyUntilMs = 0L
         synchronized(playerLock) {
             runCatching {
                 player?.pause()
@@ -86,6 +97,7 @@ class LiveAudioPipeline {
     }
 
     fun stopPlayback() {
+        playbackBusyUntilMs = 0L
         synchronized(playerLock) {
             runCatching {
                 player?.pause()

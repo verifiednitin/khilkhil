@@ -68,9 +68,9 @@
     <string name="btn_clear">हटाएं</string>
     <string name="key_saved_toast">सेटिंग्स फ़ोन में सुरक्षित सेव हो गईं</string>
     <string name="need_key_title">Settings में Gemini API Key जोड़ें</string>
-    <string name="need_key_body">लाइव वीडियो-कॉल और हिंदी बातचीत के लिए ऊपर Settings बटन दबाकर अपनी Gemini API Key जोड़ें। ऑफ़लाइन 3D खेल, भक्ति नृत्य और कहानियाँ बिना इंटरनेट भी चलेंगी!</string>
+    <string name="need_key_body">लाइव वीडियो-कॉल और हिंदी बातचीत के लिए “सेटिंग्स खोलो” बोलकर अपनी Gemini API Key जोड़ें। ऑफ़लाइन भक्ति नृत्य (बोलकर) और हिंदी कहानियाँ बिना इंटरनेट भी चलेंगी!</string>
     <string name="btn_open_parent_settings">Settings खोलें</string>
-    <string name="offline_banner_hindi">इंटरनेट बंद है — अभी ऑफ़लाइन मोड में खेल और कहानियाँ चालू हैं</string>
+    <string name="offline_banner_hindi">इंटरनेट बंद है — अभी ऑफ़लाइन मोड में आवाज़ से बातचीत और कहानियाँ चालू हैं</string>
     <string name="daily_limit_reached_hindi">आज का निर्धारित समय पूरा हो गया है। अब थोड़ा विश्राम करें — कल फिर मिलेंगे! जय श्री राम!</string>
 
     <!-- Permissions -->
@@ -85,13 +85,17 @@
 
     <!-- About -->
     <string name="about_title">रामजी के बारे में</string>
-    <string name="about_desc">3D बाल राम के साथ वीडियो कॉल जैसा मर्यादित साथी — शुद्ध सरल हिंदी बातचीत, भक्ति नृत्य, रामायण कथाएँ और लाइव कैमरा इंटरैक्शन।</string>
-    <string name="about_dev">डेवलपर: Nithin Rajput</string>
-    <string name="about_email">ईमेल: nitinindore99@gmail.com</string>
-    <string name="about_github">GitHub: nitinindore99</string>
+    <string name="about_desc">3D बाल राम के साथ वीडियो कॉल जैसा मर्यादित साथी — शुद्ध सरल हिंदी बातचीत, भारतीय भजन नृत्य, रामायण कथाएँ और लाइव कैमरा इंटरैक्शन।</string>
+    <string name="settings_about_heading">अबाउट / डेवलपर की जानकारी</string>
+    <string name="about_developer_name_line">Name - Nithin Rajput</string>
+    <string name="about_developer_github_line">GitHub - nitinindore99</string>
+    <string name="about_developer_mail_line">Mail - nitinindore99@gmail.com</string>
+    <string name="about_dev">Name - Nithin Rajput</string>
+    <string name="about_email">Mail - nitinindore99@gmail.com</string>
+    <string name="about_github">GitHub - nitinindore99</string>
 
     <!-- TalkBack Accessibility -->
-    <string name="cd_bal_ram">अयोध्या प्रांगण में इंटरैक्टिव 3D बाल राम। घुमाने के लिए स्लाइड करें, प्रतिक्रिया के लिए टैप करें या नृत्य के लिए डबल-टैप करें।</string>
+    <string name="cd_bal_ram">अयोध्या प्रांगण में इंटरैक्टिव 3D बाल राम। बात करने, कहानी सुनने या भजन पर नृत्य के लिए बोलकर कहें।</string>
     <string name="cd_back">वापस जाएं</string>
     <string name="cd_settings">सेटिंग्स</string>
     <string name="cd_switch_camera">आगे या पीछे का कैमरा बदलें</string>

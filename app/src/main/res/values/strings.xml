@@ -68,9 +68,9 @@
     <string name="btn_clear">Clear</string>
     <string name="key_saved_toast">Settings saved securely on device</string>
     <string name="need_key_title">Add Gemini API Key in Settings</string>
-    <string name="need_key_body">Live voice &amp; camera conversation uses Gemini Live. Tap the top Settings button to add your API key anytime. Offline 3D touch, dance &amp; Hindi stories still work smoothly!</string>
+    <string name="need_key_body">Live voice &amp; camera conversation uses Gemini Live. Say “Settings खोलो” to add your API key anytime. Offline Hindi stories &amp; voice devotional dance still work smoothly!</string>
     <string name="btn_open_parent_settings">Open Settings</string>
-    <string name="offline_banner_hindi">इंटरनेट बंद है — अभी ऑफ़लाइन मोड में खेल और कहानियाँ चालू हैं</string>
+    <string name="offline_banner_hindi">इंटरनेट बंद है — अभी ऑफ़लाइन मोड में आवाज़ से बात और कहानियाँ चालू हैं</string>
     <string name="daily_limit_reached_hindi">आज का निर्धारित समय पूरा हो गया है। अब थोड़ा विश्राम करें — कल फिर मिलेंगे! जय श्री राम!</string>
 
     <!-- Permissions -->
@@ -85,13 +85,17 @@
 
     <!-- About -->
     <string name="about_title">About Ramji</string>
-    <string name="about_desc">An interactive 3D Bal Ram video-call companion speaking calm, polite Hindi with Ramayana stories, devotional dance, and real-time voice &amp; camera interaction.</string>
-    <string name="about_dev">Developer: Nithin Rajput</string>
-    <string name="about_email">Email: nitinindore99@gmail.com</string>
-    <string name="about_github">GitHub: nitinindore99</string>
+    <string name="about_desc">An interactive 3D Bal Ram video-call companion speaking calm, polite Hindi with Ramayana stories, devotional bhajan dance, and real-time voice &amp; camera interaction.</string>
+    <string name="settings_about_heading">About / Developer Info</string>
+    <string name="about_developer_name_line">Name - Nithin Rajput</string>
+    <string name="about_developer_github_line">GitHub - nitinindore99</string>
+    <string name="about_developer_mail_line">Mail - nitinindore99@gmail.com</string>
+    <string name="about_dev">Name - Nithin Rajput</string>
+    <string name="about_email">Mail - nitinindore99@gmail.com</string>
+    <string name="about_github">GitHub - nitinindore99</string>
 
     <!-- TalkBack Accessibility -->
-    <string name="cd_bal_ram">Interactive 3D Bal Ram in Ayodhya courtyard. Drag to rotate, tap body zones to react, or double-tap for devotional dance.</string>
+    <string name="cd_bal_ram">Interactive 3D Bal Ram in Ayodhya royal courtyard. Speak naturally to talk, hear a Hindi story, or ask Ramji to dance to a bhajan.</string>
     <string name="cd_back">Back</string>
     <string name="cd_settings">Settings</string>
     <string name="cd_switch_camera">Switch front or back camera</string>
