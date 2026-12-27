@@ -283,55 +283,57 @@ class BalRamUnitTests {
     fun `baby ram controller starts Idle and crossfades to touch animations back to Idle`() {
         val controller = BabyRamStageController()
         val durations = mapOf(
-            "Idle" to 4.0f,
-            "HeadTap" to 1.5f,
-            "Wave" to 2.4f,
-            "Spin" to 1.6f,
+            "Idle" to 3.2f,
+            "HeadTouch" to 1.8f,
+            "FootTouch" to 2.0f,
+            "Clap" to 1.8f,
+            "Wave" to 1.8f,
+            "Spin" to 2.0f,
             "Jump" to 1.4f,
-            "Dance" to 4.0f,
-            "Namaste" to 3.0f,
-            "Talk" to 2.0f,
+            "Dance" to 2.4f,
+            "Namaste" to 2.0f,
+            "Talk" to 1.8f,
         )
 
         val idleFrame = controller.step(0.016f, 0f, durations)
         assertEquals("Idle", idleFrame.currentClip)
         assertNull(idleFrame.mouthScaleY)
 
-        // Crown tap triggers HeadTap with CROWN zone and 0.25s crossfade from Idle
+        // Crown tap triggers HeadTouch with CROWN zone and 0.35s crossfade from Idle
         val zone = controller.triggerTouchTap(normX = 0.5f, normY = 0.30f, aspect = 0.45f)
         assertEquals(LordRamRenderer.TouchZone.CROWN, zone)
 
         val fadeFrame = controller.step(0.05f, 0f, durations)
-        assertEquals("HeadTap", fadeFrame.currentClip)
+        assertEquals("HeadTouch", fadeFrame.currentClip)
         assertEquals("Idle", fadeFrame.prevClip)
         assertTrue(fadeFrame.crossFadeAlpha in 0.1f..0.4f)
 
-        // Advance past HeadTap 1.5s duration (clamped max 0.05s per step) into crossfade back to Idle
-        repeat(38) {
+        // Advance past HeadTouch 1.8s duration (clamped max 0.05s per step) into crossfade back to Idle
+        repeat(45) {
             controller.step(0.04f, 0f, durations)
         }
         val midReturnFrame = controller.step(0.04f, 0f, durations)
         assertEquals("Idle", midReturnFrame.currentClip)
-        assertEquals("HeadTap", midReturnFrame.prevClip)
+        assertEquals("HeadTouch", midReturnFrame.prevClip)
         assertTrue(midReturnFrame.crossFadeAlpha in 0.01f..0.99f)
 
-        // Advance past remaining 0.25s crossfade
-        repeat(8) {
+        // Advance past remaining 0.35s crossfade
+        repeat(10) {
             controller.step(0.04f, 0f, durations)
         }
         val settledFrame = controller.step(0.04f, 0f, durations)
         assertEquals("Idle", settledFrame.currentClip)
         assertNull(settledFrame.prevClip)
 
-        // Verify Feet tap resolves Namaste and Hands tap resolves Wave (matching rotating reactions)
+        // Verify Feet tap resolves FootTouch and Hands tap resolves Clap (matching rotating reactions)
         controller.triggerTouchTap(normX = 0.5f, normY = 0.72f, aspect = 0.45f)
         val feetFrame = controller.step(0.02f, 0f, durations)
-        assertEquals("Namaste", feetFrame.currentClip)
+        assertEquals("FootTouch", feetFrame.currentClip)
 
         val handZone = controller.triggerTouchTap(normX = 0.15f, normY = 0.56f, aspect = 0.45f)
         assertEquals(LordRamRenderer.TouchZone.BOW_HAND, handZone)
         val armFrame = controller.step(0.02f, 0f, durations)
-        assertEquals("Wave", armFrame.currentClip)
+        assertEquals("Clap", armFrame.currentClip)
     }
 
     @Test

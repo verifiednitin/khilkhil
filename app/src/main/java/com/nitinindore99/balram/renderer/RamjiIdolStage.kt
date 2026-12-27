@@ -109,6 +109,9 @@ internal class BabyRamStageController {
 
     private var activeExpression: FacialExpressionPreset = FacialExpressionPreset.SMILE_WARM
     private val zoneCounters = mutableMapOf<BodyZone, Int>()
+    private var danceCycleIndex: Int = 0
+    private var idleGestureCycleIndex: Int = 0
+    private var activeDanceClip: String = CLIP_DANCE
     private var availableClipNames: Set<String> = DEFAULT_CLIP_SET
 
     private var clockSec: Float = 0f
@@ -126,8 +129,14 @@ internal class BabyRamStageController {
         isDanceLocked = dancing
         if (dancing) {
             activeExpression = FacialExpressionPreset.HAPPY_CLAP
-            val clip = CharacterHitZones.resolveBestClip(listOf(CLIP_DANCE, CLIP_SPIN, CLIP_WAVE), availableClipNames)
-            startCrossFadeTo(clip, loop = true, oneShot = false)
+            val orderedDances = listOf(CLIP_DANCE, CLIP_DANCE_FOLK, CLIP_SPIN)
+            val chosen = orderedDances[danceCycleIndex % orderedDances.size]
+            danceCycleIndex += 1
+            activeDanceClip = CharacterHitZones.resolveBestClip(
+                listOf(chosen, CLIP_DANCE, CLIP_SPIN, CLIP_WAVE),
+                availableClipNames,
+            )
+            startCrossFadeTo(activeDanceClip, loop = true, oneShot = false)
         } else if (!isOneShotPlaying) {
             val rest = restingClipFor(currentMood)
             activeExpression = defaultExpressionFor(currentMood)
@@ -197,9 +206,12 @@ internal class BabyRamStageController {
                 (currentMood == LordRamRenderer.Mood.IDLE || currentMood == LordRamRenderer.Mood.LISTENING) &&
                 clockSec >= nextIdleWaveAtSec
             ) {
-                nextIdleWaveAtSec = clockSec + 11.5f
+                nextIdleWaveAtSec = clockSec + 10.5f
+                val idleOptions = listOf(CLIP_LOOK_AROUND, CLIP_WAVE, CLIP_BLINK, CLIP_NOD)
+                val chosenIdle = idleOptions[idleGestureCycleIndex % idleOptions.size]
+                idleGestureCycleIndex += 1
                 val idleGesture = CharacterHitZones.resolveBestClip(
-                    listOf("IdleLook", CLIP_WAVE, CLIP_IDLE),
+                    listOf(chosenIdle, CLIP_LOOK_AROUND, CLIP_WAVE, CLIP_IDLE),
                     availableClipNames,
                 )
                 if (idleGesture != CLIP_IDLE) {
@@ -209,8 +221,8 @@ internal class BabyRamStageController {
             }
         } else if (currentTimeSec >= currentDuration) {
             val restClip = when {
-                isDanceLocked -> CLIP_DANCE
-                currentClip == CLIP_NAMASTE -> CLIP_IDLE
+                isDanceLocked -> activeDanceClip
+                currentClip == CLIP_NAMASTE || currentClip == CLIP_FOOT_TOUCH -> CLIP_IDLE
                 else -> restingClipFor(currentMood)
             }
             activeExpression = defaultExpressionFor(currentMood)
@@ -255,24 +267,39 @@ internal class BabyRamStageController {
             null
         }
 
-        // Natural 0.16s eye blink pulse every ~3.4s
-        val blinkWeight = computeBlinkWeight()
+        val uNorm = (currentTimeSec / currentDuration).coerceIn(0f, 1f)
+        val clipBlinkPulse = when (currentClip) {
+            CLIP_BLINK -> abs(sin(uNorm * Math.PI * 2.0)).toFloat().coerceIn(0f, 1f)
+            CLIP_SHY -> (0.35f * sin(uNorm * Math.PI)).toFloat().coerceIn(0f, 1f)
+            CLIP_HEAD_TOUCH, CLIP_HEAD_TAP -> {
+                if (uNorm in 0.15f..0.55f) sin(((uNorm - 0.15f) / 0.40f) * Math.PI).toFloat().coerceIn(0f, 1f) * 0.7f else 0f
+            }
+            else -> 0f
+        }
+        val blinkWeight = maxOf(computeBlinkWeight(), clipBlinkPulse)
         val smileWeight = when (activeExpression) {
             FacialExpressionPreset.GIGGLE, FacialExpressionPreset.HAPPY_CLAP -> 0.92f
             FacialExpressionPreset.SHY_SMILE, FacialExpressionPreset.SMILE_WARM -> 0.72f
-            FacialExpressionPreset.REVERENT_BLESSING -> 0.48f
-            else -> 0.25f
+            FacialExpressionPreset.REVERENT_BLESSING -> 0.52f
+            else -> 0.35f
         }
         val blushWeight = when (activeExpression) {
             FacialExpressionPreset.SHY_SMILE -> 0.78f
             FacialExpressionPreset.GIGGLE -> 0.55f
             else -> 0.15f
         }
-        val jawOpenWeight = if (mouthActive) {
+        val clipLaughJaw = when (currentClip) {
+            CLIP_LAUGH, CLIP_TUMMY_TICKLE -> (0.45f + 0.35f * abs(sin(uNorm * Math.PI * 4.0)).toFloat()) *
+                sin(uNorm * Math.PI).toFloat().coerceIn(0f, 1f)
+            CLIP_JUMP -> 0.40f * sin(uNorm * Math.PI).toFloat().coerceIn(0f, 1f)
+            else -> 0f
+        }
+        val voiceJaw = if (mouthActive) {
             (0.12f + smoothedVoiceEnergy * 0.85f).coerceIn(0f, 1f)
         } else {
             0f
         }
+        val jawOpenWeight = maxOf(voiceJaw, clipLaughJaw)
         val visemeWave = if (mouthActive) {
             (0.5f + 0.5f * sin(clockSec * 14.0f)) * smoothedVoiceEnergy
         } else {
@@ -472,8 +499,8 @@ internal class BabyRamStageController {
 
     private fun restingClipFor(mood: LordRamRenderer.Mood): String = when (mood) {
         LordRamRenderer.Mood.SPEAKING -> CharacterHitZones.resolveBestClip(listOf(CLIP_TALK, CLIP_IDLE), availableClipNames)
-        LordRamRenderer.Mood.LAUGHING -> CharacterHitZones.resolveBestClip(listOf(CLIP_DANCE, CLIP_JUMP), availableClipNames)
-        LordRamRenderer.Mood.BLESSING -> CharacterHitZones.resolveBestClip(listOf(CLIP_NAMASTE, CLIP_WAVE), availableClipNames)
+        LordRamRenderer.Mood.LAUGHING -> CharacterHitZones.resolveBestClip(listOf(CLIP_LAUGH, CLIP_DANCE, CLIP_JUMP), availableClipNames)
+        LordRamRenderer.Mood.BLESSING -> CharacterHitZones.resolveBestClip(listOf(CLIP_BLESSING, CLIP_NAMASTE, CLIP_WAVE), availableClipNames)
         LordRamRenderer.Mood.IDLE, LordRamRenderer.Mood.LISTENING -> CLIP_IDLE
     }
 
@@ -486,26 +513,51 @@ internal class BabyRamStageController {
 
     companion object {
         const val CLIP_IDLE = "Idle"
+        const val CLIP_LOOK_AROUND = "LookAround"
+        const val CLIP_BLINK = "Blink"
         const val CLIP_WAVE = "Wave"
-        const val CLIP_JUMP = "Jump"
-        const val CLIP_DANCE = "Dance"
         const val CLIP_NAMASTE = "Namaste"
-        const val CLIP_TALK = "Talk"
-        const val CLIP_SPIN = "Spin"
+        const val CLIP_BLESSING = "Blessing"
+        const val CLIP_CLAP = "Clap"
+        const val CLIP_NOD = "Nod"
+        const val CLIP_SHAKE_HEAD = "ShakeHead"
+        const val CLIP_LAUGH = "Laugh"
+        const val CLIP_SHY = "Shy"
+        const val CLIP_TUMMY_TICKLE = "TummyTickle"
+        const val CLIP_HEAD_TOUCH = "HeadTouch"
         const val CLIP_HEAD_TAP = "HeadTap"
+        const val CLIP_FOOT_TOUCH = "FootTouch"
+        const val CLIP_JUMP = "Jump"
+        const val CLIP_SIT = "Sit"
+        const val CLIP_TALK = "Talk"
+        const val CLIP_DANCE = "Dance"
+        const val CLIP_DANCE_FOLK = "DanceFolk"
+        const val CLIP_SPIN = "Spin"
 
         private val DEFAULT_CLIP_SET = setOf(
             CLIP_IDLE,
+            CLIP_LOOK_AROUND,
+            CLIP_BLINK,
             CLIP_WAVE,
-            CLIP_JUMP,
-            CLIP_DANCE,
             CLIP_NAMASTE,
+            CLIP_BLESSING,
+            CLIP_CLAP,
+            CLIP_NOD,
+            CLIP_SHAKE_HEAD,
+            CLIP_LAUGH,
+            CLIP_SHY,
+            CLIP_TUMMY_TICKLE,
+            CLIP_HEAD_TOUCH,
+            CLIP_FOOT_TOUCH,
+            CLIP_JUMP,
+            CLIP_SIT,
             CLIP_TALK,
+            CLIP_DANCE,
+            CLIP_DANCE_FOLK,
             CLIP_SPIN,
-            CLIP_HEAD_TAP,
         )
 
-        const val CROSSFADE_DURATION_SEC = 0.25f
+        const val CROSSFADE_DURATION_SEC = 0.35f
         const val MOUTH_MAX_EXTRA_SCALE_Y = 3.0f
 
         private const val MAX_FRAME_STEP_SEC = 0.05f

@@ -8,6 +8,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.abs
 
 class ProceduralPoseUnitTest {
@@ -80,11 +82,7 @@ class ProceduralPoseUnitTest {
 
     @Test
     fun mobileGlbExistsUnder25Mb() {
-        val candidates = listOf(
-            File("src/main/assets/character/ramji_mobile.glb"),
-            File("app/src/main/assets/character/ramji_mobile.glb"),
-        )
-        val mobileGlb = candidates.firstOrNull { it.exists() }
+        val mobileGlb = resolveMobileGlbFile()
         assertTrue("ramji_mobile.glb should exist in assets/character", mobileGlb != null)
         val sizeBytes = mobileGlb!!.length()
         assertEquals("ramji_mobile.glb", mobileGlb.name)
@@ -93,4 +91,139 @@ class ProceduralPoseUnitTest {
             sizeBytes in 100_000L..(25L * 1024L * 1024L),
         )
     }
+
+    @Test
+    fun mobileGlbContains19Bones8MorphsAnd20Animations() {
+        val mobileGlb = resolveMobileGlbFile()!!
+        val bytes = mobileGlb.readBytes()
+        assertTrue("GLB file should be at least 20 bytes", bytes.size > 20)
+        val bb = ByteBuffer.wrap(bytes, 0, 20).order(ByteOrder.LITTLE_ENDIAN)
+        assertEquals("Magic must be glTF", 0x46546C67, bb.int)
+        assertEquals("Version must be glTF 2", 2, bb.int)
+        bb.int // total length
+        val jsonLen = bb.int
+        assertEquals("First chunk must be JSON", 0x4E4F534A, bb.int)
+        val gltfJson = String(bytes, 20, jsonLen, Charsets.UTF_8)
+
+        assertTrue("Missing skin armature", gltfJson.contains("\"skins\"") && gltfJson.contains("RamjiArmature"))
+
+        val expectedBones = listOf(
+            "Hips", "Spine", "Chest", "Neck", "Head",
+            "Shoulder_L", "UpperArm_L", "Forearm_L", "Hand_L",
+            "Shoulder_R", "UpperArm_R", "Forearm_R", "Hand_R",
+            "Thigh_L", "Shin_L", "Foot_L",
+            "Thigh_R", "Shin_R", "Foot_R",
+        )
+        for (bone in expectedBones) {
+            assertTrue("Missing bone '$bone' in GLB JSON", gltfJson.contains("\"name\":\"$bone\""))
+        }
+
+        val expectedMorphs = listOf(
+            "eyeBlinkLeft", "eyeBlinkRight", "jawOpen",
+            "mouthSmileLeft", "mouthSmileRight",
+            "viseme_aa", "viseme_o", "viseme_ee",
+        )
+        for (morph in expectedMorphs) {
+            assertTrue("Missing morph target '$morph' in GLB JSON", gltfJson.contains("\"$morph\""))
+        }
+
+        val expectedClips = listOf(
+            "Idle", "LookAround", "Blink", "Wave", "Namaste", "Blessing",
+            "Clap", "Nod", "ShakeHead", "Laugh", "Shy", "TummyTickle",
+            "HeadTouch", "FootTouch", "Jump", "Sit", "Talk",
+            "Dance", "DanceFolk", "Spin",
+        )
+        for (clip in expectedClips) {
+            assertTrue("Missing animation '$clip' in GLB JSON", gltfJson.contains("\"name\":\"$clip\""))
+        }
+    }
+
+    @Test
+    fun touchZonesRotateAndBlendSmoothlyBackToIdle() {
+        val allClips = setOf(
+            BabyRamStageController.CLIP_IDLE,
+            BabyRamStageController.CLIP_LOOK_AROUND,
+            BabyRamStageController.CLIP_BLINK,
+            BabyRamStageController.CLIP_WAVE,
+            BabyRamStageController.CLIP_NAMASTE,
+            BabyRamStageController.CLIP_BLESSING,
+            BabyRamStageController.CLIP_CLAP,
+            BabyRamStageController.CLIP_NOD,
+            BabyRamStageController.CLIP_SHAKE_HEAD,
+            BabyRamStageController.CLIP_LAUGH,
+            BabyRamStageController.CLIP_SHY,
+            BabyRamStageController.CLIP_TUMMY_TICKLE,
+            BabyRamStageController.CLIP_HEAD_TOUCH,
+            BabyRamStageController.CLIP_FOOT_TOUCH,
+            BabyRamStageController.CLIP_JUMP,
+            BabyRamStageController.CLIP_SIT,
+            BabyRamStageController.CLIP_TALK,
+            BabyRamStageController.CLIP_DANCE,
+            BabyRamStageController.CLIP_DANCE_FOLK,
+            BabyRamStageController.CLIP_SPIN,
+        )
+        val controller = BabyRamStageController()
+        controller.updateAvailableClips(allClips)
+
+        // All 6 zones must rotate through >= 3 variations and resolve to real clips
+        for (zone in BodyZone.entries) {
+            val clips = (0 until 4).map { idx ->
+                val spec = com.nitinindore99.balram.renderer.CharacterHitZones.pickRotatingReaction(zone, idx)
+                com.nitinindore99.balram.renderer.CharacterHitZones.resolveBestClip(spec.preferredClips, allClips)
+            }
+            assertTrue("Zone $zone should resolve distinct clip variations", clips.toSet().size >= 3)
+            assertTrue("All clips for $zone should exist in allClips", clips.all { it in allClips })
+        }
+
+        // Trigger body tap (Head -> Blessing) and verify smooth blend back to Idle after completion
+        val tap = controller.triggerBodyTap(normX = 0.50f, normY = 0.41f, aspect = 0.45f)
+        assertEquals(BodyZone.HEAD, tap.zone)
+        val midFrame = controller.step(0.50f, rawVoiceEnergy = 0f, clipDurations = mapOf(BabyRamStageController.CLIP_BLESSING to 2.0f))
+        assertEquals(BabyRamStageController.CLIP_BLESSING, midFrame.currentClip)
+
+        // Advance past clip end -> crossfade starts smoothly back toward Idle
+        val fadeStart = repeatStep(controller, steps = 44, dt = 0.045f, durations = mapOf(BabyRamStageController.CLIP_BLESSING to 2.0f))
+        assertEquals(BabyRamStageController.CLIP_IDLE, fadeStart.currentClip)
+        assertEquals(BabyRamStageController.CLIP_BLESSING, fadeStart.prevClip)
+        assertTrue("Crossfade alpha should be smoothing in (0..1)", fadeStart.crossFadeAlpha in 0f..0.99f)
+
+        val settled = repeatStep(controller, steps = 15, dt = 0.04f, durations = mapOf(BabyRamStageController.CLIP_BLESSING to 2.0f))
+        assertEquals(BabyRamStageController.CLIP_IDLE, settled.currentClip)
+        assertEquals(null, settled.prevClip)
+        assertEquals(1f, settled.crossFadeAlpha, 0.001f)
+
+        // Double-tap dances rotate across all 3 dances
+        val seenDances = mutableSetOf<String>()
+        repeat(3) {
+            controller.setDancing(true)
+            seenDances += controller.currentClip
+            controller.setDancing(false)
+        }
+        assertEquals(
+            setOf(
+                BabyRamStageController.CLIP_DANCE,
+                BabyRamStageController.CLIP_DANCE_FOLK,
+                BabyRamStageController.CLIP_SPIN,
+            ),
+            seenDances,
+        )
+    }
+
+    private fun repeatStep(
+        controller: BabyRamStageController,
+        steps: Int,
+        dt: Float,
+        durations: Map<String, Float>,
+    ): BabyRamStageController.FrameOutput {
+        var last = controller.step(dt, 0f, durations)
+        repeat(steps - 1) {
+            last = controller.step(dt, 0f, durations)
+        }
+        return last
+    }
+
+    private fun resolveMobileGlbFile(): File? = listOf(
+        File("src/main/assets/character/ramji_mobile.glb"),
+        File("app/src/main/assets/character/ramji_mobile.glb"),
+    ).firstOrNull { it.exists() }
 }
