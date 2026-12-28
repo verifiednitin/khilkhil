@@ -78,7 +78,7 @@ class LiveAudioPipeline {
             player = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build()
                 )
@@ -101,7 +101,7 @@ class LiveAudioPipeline {
         if (pcmBytes.isEmpty()) return 0f
         // 24 kHz mono 16-bit PCM = 48,000 bytes/sec = 48 bytes/ms
         val durationMs = (pcmBytes.size / 48L).coerceAtLeast(20L)
-        val tailGuardMs = if (echoCanceler?.enabled == true) 180L else 320L
+        val tailGuardMs = if (echoCanceler?.enabled == true) 220L else 320L
         echoWindow.recordAudioChunk(durationMs = durationMs, tailGuardMs = tailGuardMs)
         synchronized(playerLock) {
             if (player == null) startPlayback()
@@ -153,7 +153,7 @@ class LiveAudioPipeline {
         ).coerceAtLeast(2560)
 
         val rec = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
             INPUT_SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,

@@ -23,7 +23,7 @@ object RamjiAppConfig {
     const val MAX_MATH_GATE_ATTEMPTS = 3
     const val MATH_GATE_LOCKOUT_SECONDS = 30
 
-    const val DEFAULT_VOICE_SPEED = 1.0f
+    const val DEFAULT_VOICE_SPEED = 1.04f
     const val MIN_VOICE_SPEED = 0.75f
     const val MAX_VOICE_SPEED = 1.35f
 

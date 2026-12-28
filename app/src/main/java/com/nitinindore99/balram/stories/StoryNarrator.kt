@@ -54,7 +54,7 @@ class StoryNarrator(context: Context) {
     val cadenceEnergy: StateFlow<Float> = _cadenceEnergy.asStateFlow()
 
     private var tts: TextToSpeech? = null
-    private var speechRateMultiplier: Float = 0.94f
+    private var speechRateMultiplier: Float = 1.04f
 
     init {
         tts = TextToSpeech(appContext) { status ->
@@ -80,6 +80,14 @@ class StoryNarrator(context: Context) {
         _isHindiAvailable.value = hindiSupported
         if (!hindiSupported) {
             engine.language = Locale.getDefault()
+        }
+        runCatching {
+            engine.setAudioAttributes(
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build(),
+            )
         }
 
         // Select the richest, highest-quality natural Hindi voice available on the phone
@@ -195,7 +203,7 @@ class StoryNarrator(context: Context) {
                 val uttId = if (isLast) finalId else "${baseId}_$idx"
                 engine.speak(clause, queueMode, params, uttId)
                 if (!isLast) {
-                    engine.playSilentUtterance(165L, TextToSpeech.QUEUE_ADD, "${baseId}_pause_$idx")
+                    engine.playSilentUtterance(45L, TextToSpeech.QUEUE_ADD, "${baseId}_pause_$idx")
                 }
             }
         }
@@ -258,7 +266,7 @@ class StoryNarrator(context: Context) {
         val track = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build(),
             )
