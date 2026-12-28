@@ -326,7 +326,7 @@ private fun RamjiApp(activity: MainActivity) {
         }
     }
 
-    fun startDevotionalDance() {
+    fun startDevotionalDance(fromToolCall: Boolean = false) {
         if (dailyLimitReached) return
         narrator.stop()
         transientMood = LordRamRenderer.Mood.LAUGHING
@@ -334,6 +334,7 @@ private fun RamjiApp(activity: MainActivity) {
         devotionalMusic.startDevotionalDanceMusic(
             musicEnabled = settingsSnapshot.devotionalMusicEnabled,
             durationMs = RamjiAppConfig.DEVOTIONAL_DANCE_MIN_DURATION_MS,
+            duckForVocals = true,
             onComplete = {
                 if (liveMode == LiveMode.NONE) {
                     transientMood = LordRamRenderer.Mood.BLESSING
@@ -341,6 +342,18 @@ private fun RamjiApp(activity: MainActivity) {
                 }
             },
         )
+        if (liveMode == LiveMode.NONE) {
+            narrator.speak(
+                DevotionalMusicPlayer.OFFLINE_BHAJAN_LYRICS,
+                playWarmChime = false,
+            )
+        } else if (!fromToolCall && liveState != GeminiLiveClient.ConnectionState.SPEAKING) {
+            geminiClient.sendTextPrompt(
+                personalizeHindi(
+                    "अब भजन नृत्य शुरू हो गया है — कृपया मधुर स्वर में 'रघुपति राघव राजा राम, पतित पावन सीता राम' भजन गाइए!",
+                ),
+            )
+        }
     }
 
     fun askNextConfiguredQuestion() {
@@ -609,8 +622,12 @@ private fun RamjiApp(activity: MainActivity) {
                     geminiClient.sendToolResponse(call.id, call.name, "Started Ramayana-aligned Hindi story.")
                 }
                 "start_devotional_dance" -> {
-                    startDevotionalDance()
-                    geminiClient.sendToolResponse(call.id, call.name, "Started 16s devotional bhajan dance.")
+                    startDevotionalDance(fromToolCall = true)
+                    geminiClient.sendToolResponse(
+                        call.id,
+                        call.name,
+                        "Started 16s devotional Ram bhajan dance with soft bansuri accompaniment. Now lovingly sing 'रघुपति राघव राजा राम, पतित पावन सीता राम' in Hindi!",
+                    )
                 }
                 "open_stories_library" -> {
                     geminiClient.sendToolResponse(call.id, call.name, "Opening stories library.")

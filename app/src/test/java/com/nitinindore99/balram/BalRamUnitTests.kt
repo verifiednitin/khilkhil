@@ -495,4 +495,14 @@ class BalRamUnitTests {
         val mom = com.nitinindore99.balram.audio.OfflineChatResponder.reply("मम्मी बुला रही हैं", "मीरा")
         assertTrue(mom.contains("मम्मी-पापा") && !mom.contains("आपने कहा"))
     }
+
+    @Test
+    fun `bhajan dance provides authentic Raghupati Raghav lyrics and crisp voice speed`() {
+        assertEquals(1.04f, RamjiAppConfig.DEFAULT_VOICE_SPEED, 0.001f)
+        val lyrics = com.nitinindore99.balram.audio.DevotionalMusicPlayer.OFFLINE_BHAJAN_LYRICS
+        assertTrue(lyrics.contains("रघुपति राघव राजा राम"))
+        assertTrue(lyrics.contains("पतित पावन सीता राम"))
+        val instr = GeminiLiveProtocol.buildRamjiSystemInstruction()
+        assertTrue(instr.contains("रघुपति राघव राजा राम"))
+    }
 }

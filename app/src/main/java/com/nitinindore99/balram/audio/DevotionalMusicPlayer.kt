@@ -28,6 +28,15 @@ import kotlin.math.sin
  */
 class DevotionalMusicPlayer {
 
+    companion object {
+        const val OFFLINE_BHAJAN_LYRICS =
+            "रघुपति राघव राजा राम, पतित पावन सीता राम। " +
+                "सुंदर विग्रह मेघश्याम, गंगा तुलसी शालिग्राम। " +
+                "भज मन प्यारे सीताराम, जय रघुनंदन जय सियाराम। " +
+                "मंगल भवन अमंगल हारी, द्रवहु सुदसरथ अजिर बिहारी। " +
+                "बोलो सियावर रामचंद्र की जय!"
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var playJob: Job? = null
     private var activeTrack: AudioTrack? = null
@@ -41,6 +50,7 @@ class DevotionalMusicPlayer {
     fun startDevotionalDanceMusic(
         musicEnabled: Boolean,
         durationMs: Long = RamjiAppConfig.DEVOTIONAL_DANCE_MIN_DURATION_MS,
+        duckForVocals: Boolean = false,
         onComplete: () -> Unit = {},
     ) {
         stop()
@@ -59,7 +69,7 @@ class DevotionalMusicPlayer {
 
             try {
                 if (musicEnabled) {
-                    playSynthesizedTrack(durationMs)
+                    playSynthesizedTrack(durationMs = durationMs, duckForVocals = duckForVocals)
                 } else {
                     delay(durationMs)
                 }
@@ -72,69 +82,59 @@ class DevotionalMusicPlayer {
         }
     }
 
-    private suspend fun playSynthesizedTrack(durationMs: Long) = withContext(Dispatchers.IO) {
+    private suspend fun playSynthesizedTrack(
+        durationMs: Long,
+        duckForVocals: Boolean,
+    ) = withContext(Dispatchers.IO) {
         val sampleRate = 22050
         val totalSamples = ((sampleRate * durationMs) / 1000L).toInt().coerceAtLeast(sampleRate)
         val pcm = ShortArray(totalSamples)
 
-        // Joyful Indian Bhajan devotional melody (Raga Yaman/Bilawal insp.: Ma Pa Dha Ni Sa' Dha Pa Ga Ma Pa Ga Re Sa)
-        // Notes in Hz: C5=523.25, D5=587.33, E5=659.25, F5=698.46, G5=783.99, A5=880.00, B5=987.77, C6=1046.50
-        val bhajanMelodyHz = floatArrayOf(
-            523.25f, 587.33f, 659.25f, 659.25f,
-            698.46f, 659.25f, 587.33f, 659.25f,
-            783.99f, 880.00f, 783.99f, 698.46f,
-            659.25f, 587.33f, 523.25f, 523.25f,
-            783.99f, 880.00f, 987.77f, 1046.50f,
-            987.77f, 880.00f, 783.99f, 698.46f,
-            659.25f, 783.99f, 659.25f, 587.33f,
-            523.25f, 587.33f, 523.25f, 523.25f,
+        // Authentic traditional notation of "Raghupati Raghav Raja Ram, Patit Pavan Sita Ram"
+        // (Bilawal/Kafi thaat swaras in C4 octave: Pa=392, Dha=440, Ni=493.88, Sa'=523.25, Komal Ni=466.16, Ma=349.23, Ga=329.63, Re=293.66, Sa=261.63)
+        // Ra-ghu-pa-ti Ra-ghav Ra-ja Ram | Pa-tit Pa-van Si-ta Ram
+        val raghupatiNotesHz = floatArrayOf(
+            392.00f, 392.00f, 440.00f, 440.00f, 392.00f, 349.23f, 329.63f, 329.63f,
+            349.23f, 392.00f, 440.00f, 392.00f, 349.23f, 329.63f, 293.66f, 293.66f,
+            293.66f, 329.63f, 349.23f, 392.00f, 440.00f, 392.00f, 349.23f, 329.63f,
+            293.66f, 329.63f, 293.66f, 261.63f, 261.63f, 261.63f, 261.63f, 261.63f,
         )
-        val beatSamples = (sampleRate * 0.34f).toInt().coerceAtLeast(1) // ~176 eighth-beats/min Kaharwa Bhajan taal
-        val tanpuraRootHz = 261.63f // C4 Sa
-        val tanpuraPanchamHz = 392.00f // G4 Pa
+        val beatSamples = (sampleRate * 0.38f).toInt().coerceAtLeast(1) // Gentle slow devotional tempo (~79 BPM quarter)
+        val tanpuraRootHz = 130.81f // Warm low C3 Sa drone
+        val tanpuraPanchamHz = 196.00f // Warm G3 Pa drone
+        val masterGain = if (duckForVocals) 0.22 else 0.42
 
         for (i in 0 until totalSamples) {
             val sec = i.toFloat() / sampleRate
             val beatIdx = i / beatSamples
-            val noteIdx = beatIdx % bhajanMelodyHz.size
+            val noteIdx = beatIdx % raghupatiNotesHz.size
             val beatT = (i % beatSamples).toFloat() / sampleRate
-            val noteFreq = bhajanMelodyHz[noteIdx]
-            val taalStep = beatIdx % 8 // 8-beat Kaharwa Bhajan Theka (Dha Ge Na Ti Na Ka Dhin Na)
+            val noteFreq = raghupatiNotesHz[noteIdx]
+            val taalStep = beatIdx % 8
 
-            // Rich bansuri + soft harmonium bhajan voice
-            val noteEnv = (1f - exp(-beatT * 22.0).toFloat()) * exp(-beatT * 2.1).toFloat()
-            val vibrato = 1.0 + 0.005 * sin(2.0 * PI * 5.4 * sec)
-            val bansuri = (sin(2.0 * PI * noteFreq * vibrato * sec) * 0.68 +
-                sin(2.0 * PI * (noteFreq * 2.0) * sec) * 0.16 +
-                sin(2.0 * PI * (noteFreq * 3.0) * sec) * 0.05) * noteEnv
+            // Smooth mellow bansuri flute envelope (soft attack, warm body, no sharp harsh overtones)
+            val noteEnv = (1f - exp(-beatT * 14.0).toFloat()) * exp(-beatT * 1.4).toFloat()
+            val vibrato = 1.0 + 0.0035 * sin(2.0 * PI * 4.8 * sec)
+            val bansuri = (sin(2.0 * PI * noteFreq * vibrato * sec) * 0.80 +
+                sin(2.0 * PI * (noteFreq * 2.0) * sec) * 0.12) * noteEnv
 
-            // Warm Dholak / Tabla bayan bass boom ("Dha / Ge / Dhin") + sharp dayan chaanti ("Na / Ti")
-            val tablaBayan = if (taalStep == 0 || taalStep == 1 || taalStep == 6) {
-                val bassPitch = if (taalStep == 6) 118.0 - 24.0 * beatT else 98.0 - 20.0 * beatT
-                sin(2.0 * PI * bassPitch * sec) * exp(-beatT * 14.0).toFloat() * 0.28
-            } else {
-                0.0
-            }
-            val tablaDayan = if (taalStep == 0 || taalStep == 2 || taalStep == 4 || taalStep == 6) {
-                sin(2.0 * PI * 392.0 * sec) * exp(-beatT * 24.0).toFloat() * 0.16
+            // Soft low-thump dholak bass (only subtle warm drum heartbeat, no shrill clicks/beeps)
+            val dholakBass = if (taalStep == 0 || taalStep == 3 || taalStep == 6) {
+                val bassPitch = 96.0 - 18.0 * beatT
+                sin(2.0 * PI * bassPitch * sec) * exp(-beatT * 12.0).toFloat() * 0.24
             } else {
                 0.0
             }
 
-            // Crisp temple manjira (brass cymbals) on every beat, brighter on main taal accents
-            val manjiraGain = if (taalStep % 2 == 0) 0.11 else 0.05
-            val manjira = (sin(2.0 * PI * 2093.0 * sec) * 0.65 + sin(2.0 * PI * 3136.0 * sec) * 0.35) *
-                exp(-beatT * 17.0).toFloat() * manjiraGain
+            // Soft warm low tanpura temple drone
+            val tanpura = sin(2.0 * PI * tanpuraRootHz * sec) * 0.10 +
+                sin(2.0 * PI * tanpuraPanchamHz * sec) * 0.06
 
-            // Soft Sa-Pa tanpura temple ambience
-            val tanpura = sin(2.0 * PI * tanpuraRootHz * sec) * 0.07 +
-                sin(2.0 * PI * tanpuraPanchamHz * sec) * 0.04
-
-            val globalFadeIn = (sec / 0.35f).coerceIn(0f, 1f)
+            val globalFadeIn = (sec / 0.40f).coerceIn(0f, 1f)
             val remainingSec = (totalSamples - 1 - i).toFloat() / sampleRate
-            val globalFadeOut = (remainingSec / 0.45f).coerceIn(0f, 1f)
+            val globalFadeOut = (remainingSec / 0.50f).coerceIn(0f, 1f)
 
-            val sample = (bansuri * 0.32 + tablaBayan + tablaDayan + manjira + tanpura) * globalFadeIn * globalFadeOut
+            val sample = (bansuri * 0.42 + dholakBass + tanpura) * masterGain * globalFadeIn * globalFadeOut
             pcm[i] = (sample * 32767.0).toInt().coerceIn(-32767, 32767).toShort()
         }
 

@@ -56,7 +56,7 @@ object GeminiLiveProtocol {
             Camera & App Controls:
             - You can see through the user's corner camera (front or rear when switched). Greet warmly when they smile or show something uplifting.
             - When asked "कहानी सुनाओ" or for a story, call `play_random_story` AND tell a soulful Ramayana-aligned Hindi story.
-            - When asked to dance ("नाचो", "नृत्य करो", "भजन पर नाचो", "dance"), IMMEDIATELY call `start_devotional_dance` while rejoicing politely.
+            - When asked to dance ("नाचो", "नृत्य करो", "भजन पर नाचो", "भजन सुनाओ", "dance"), IMMEDIATELY call `start_devotional_dance` AND lovingly sing a sweet, simple Hindi Ram Bhajan aloud ("रघुपति राघव राजा राम, पतित पावन सीता राम! सिया वर रामचंद्र की जय!") so the child hears real Bhajan singing with the music.
             - When asked to ask a question ("सवाल पूछो"), call `ask_random_question`.
             - When asked for Settings or About, call `open_parent_settings` or `open_about`.
             - When asked to switch/toggle camera ("कैमरा बदलो", "कैमरा चालू/बंद करो"), call `set_camera_mode`.
@@ -84,7 +84,7 @@ object GeminiLiveProtocol {
             put(
                 functionDecl(
                     name = "start_devotional_dance",
-                    description = "Starts a joyful 15+ second devotional bhajan dance animation and music when the user says नाचो or dance.",
+                    description = "Starts a joyful 16-second devotional Ram bhajan dance with gentle bansuri accompaniment; also sing 'रघुपति राघव राजा राम, पतित पावन सीता राम' aloud lovingly.",
                 ),
             )
             put(
