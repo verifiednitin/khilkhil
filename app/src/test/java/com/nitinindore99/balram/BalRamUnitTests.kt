@@ -459,4 +459,28 @@ class BalRamUnitTests {
         assertNotNull("Expected bespoke 3D studio logo drawable ramji_logo_fg.png", logoFile)
         assertTrue("Expected non-trivial logo image size > 20 KB", logoFile!!.length() > 20_000L)
     }
+
+    @Test
+    fun `audio echo window does not accumulate per-chunk lag and VAD uses fast silence duration`() {
+        val tracker = com.nitinindore99.balram.audio.PlaybackEchoWindow()
+        val t0 = 10_000L
+        // Simulate 50 streamed 80 ms PCM chunks (4000 ms total real audio)
+        repeat(50) {
+            tracker.recordAudioChunk(durationMs = 80L, tailGuardMs = 300L, nowMs = t0)
+        }
+        assertTrue(tracker.isAudioPlaying(t0 + 3_950L))
+        assertFalse(tracker.isAudioPlaying(t0 + 4_010L))
+        assertTrue(tracker.isBusy(t0 + 4_200L))
+        // Must clear promptly right after single 300 ms tail guard (NEVER 50 * 300 ms = 15s+!)
+        assertFalse(tracker.isBusy(t0 + 4_350L))
+
+        val setupRoot = JSONObject(GeminiLiveProtocol.buildSetupJson())
+        val vad = setupRoot.getJSONObject("setup")
+            .getJSONObject("realtimeInputConfig")
+            .getJSONObject("automaticActivityDetection")
+        assertEquals(false, vad.getBoolean("disabled"))
+        assertEquals("START_SENSITIVITY_HIGH", vad.getString("startOfSpeechSensitivity"))
+        assertEquals("END_SENSITIVITY_HIGH", vad.getString("endOfSpeechSensitivity"))
+        assertTrue(vad.getInt("silenceDurationMs") <= 400)
+    }
 }

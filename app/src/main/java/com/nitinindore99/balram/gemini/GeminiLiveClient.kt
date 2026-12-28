@@ -214,8 +214,8 @@ class GeminiLiveClient(
                 }
                 GeminiLiveProtocol.ServerEvent.TurnComplete -> {
                     scope.launch(Dispatchers.IO) {
-                        while (audioPipeline.isSpeakerBusy() && setupReady) {
-                            kotlinx.coroutines.delay(50L)
+                        while (audioPipeline.isAudioPlaying() && setupReady) {
+                            kotlinx.coroutines.delay(35L)
                         }
                         _voiceEnergy.value = 0f
                         _lastActivityAtMs.value = System.currentTimeMillis()
@@ -238,12 +238,18 @@ class GeminiLiveClient(
     private fun startMicCapture(ws: WebSocket) {
         captureJob?.cancel()
         captureJob = scope.launch(Dispatchers.IO) {
+            var sentStreamEndForPause = false
             audioPipeline.captureMicLoop { pcmBytes, micRms ->
-                if (setupReady &&
-                    _state.value != ConnectionState.SPEAKING &&
-                    !audioPipeline.isSpeakerBusy()
-                ) {
-                    if (micRms > 0.12f) {
+                if (!setupReady) return@captureMicLoop
+                val speakerBusy = _state.value == ConnectionState.SPEAKING || audioPipeline.isSpeakerBusy()
+                if (speakerBusy) {
+                    if (!sentStreamEndForPause) {
+                        sentStreamEndForPause = true
+                        runCatching { ws.send(GeminiLiveProtocol.buildAudioStreamEndJson()) }
+                    }
+                } else {
+                    sentStreamEndForPause = false
+                    if (micRms > 0.10f) {
                         _lastActivityAtMs.value = System.currentTimeMillis()
                     }
                     ws.send(GeminiLiveProtocol.buildAudioChunkJson(pcmBytes))

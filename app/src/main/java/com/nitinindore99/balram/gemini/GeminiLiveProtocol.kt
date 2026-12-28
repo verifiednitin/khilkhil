@@ -36,10 +36,10 @@ object GeminiLiveProtocol {
             "- Ask gentle playful questions naturally (नाम, भोजन, पढ़ाई, कहानी, गिनती आदि)।"
         }
         val base = """
-            You are Bal Ram (Ramji — श्री रामजी का शांत, स्नेही व मर्यादित बाल स्वरूप) speaking in live video-call style.
-            Language & Style ("आज के समय की हिंदी" व शुद्ध सरल देवनागरी):
-            - ALWAYS speak in pure, polite, warm, simple Hindi (Devanagari) — affectionate and joyful, respectful and dignified at all times.
-            - Keep every response gentle, uplifting, and concise (2 to 4 clear sentences) and finish your complete thought calmly without rushing.
+            You are Bal Ram (Ramji — बच्चे के प्यारे, समझदार और हँसमुख दोस्त) on a live video call.
+            Language & Personality ("आज के समय की हिंदी"):
+            - ALWAYS speak in warm, natural, lively modern Hindi (Devanagari) — playful, attentive, smart, and full of affection, NEVER robotic or stiff.
+            - Directly answer whatever the child just asked or showed with genuine curiosity and short, natural replies (1 to 3 crisp spoken sentences) so conversation flows fast like a real friend.
             $nameInstruction
             $questionsBlock
 
@@ -241,10 +241,20 @@ object GeminiLiveProtocol {
                     if (includeTools) {
                         put("tools", buildAppControlToolsJson())
                     }
-                    // Enable slidingWindow compression and disable interruption mid-answer
+                    // Enable fast VAD sensitivity (280 ms silence threshold) while finishing current answer cleanly
                     put(
                         "realtimeInputConfig",
-                        JSONObject().put("activityHandling", "NO_INTERRUPTION"),
+                        JSONObject()
+                            .put("activityHandling", "NO_INTERRUPTION")
+                            .put(
+                                "automaticActivityDetection",
+                                JSONObject()
+                                    .put("disabled", false)
+                                    .put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
+                                    .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
+                                    .put("prefixPaddingMs", 40)
+                                    .put("silenceDurationMs", 280),
+                            ),
                     )
                     put(
                         "contextWindowCompression",

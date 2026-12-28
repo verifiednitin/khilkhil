@@ -42,8 +42,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 
 private const val TAG = "CameraPreviewBox"
-private const val FRAME_INTERVAL_MS = 1000L
-private const val MAX_FRAME_DIM = 480
+private const val FRAME_INTERVAL_MS = 2000L
+private const val MAX_FRAME_DIM = 320
 
 /**
  * Compact CameraX preview + 1 FPS downscaled JPEG analyzer for Gemini Live vision mode.

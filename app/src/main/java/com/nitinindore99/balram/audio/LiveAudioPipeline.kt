@@ -22,6 +22,35 @@ import kotlin.math.sqrt
  * - Plays 24 kHz mono 16-bit PCM chunks with live RMS lip-sync amplitude
  * - Supports instant flush on barge-in (interrupted)
  */
+internal class PlaybackEchoWindow {
+    @Volatile
+    private var queuedAudioEndMs = 0L
+
+    @Volatile
+    private var echoGuardUntilMs = 0L
+
+    fun recordAudioChunk(durationMs: Long, tailGuardMs: Long, nowMs: Long = System.currentTimeMillis()) {
+        val dur = durationMs.coerceAtLeast(20L)
+        val newEnd = maxOf(nowMs, queuedAudioEndMs) + dur
+        queuedAudioEndMs = newEnd
+        echoGuardUntilMs = maxOf(echoGuardUntilMs, newEnd + tailGuardMs.coerceAtLeast(0L))
+    }
+
+    fun markExternalGuard(durationMs: Long, nowMs: Long = System.currentTimeMillis()) {
+        val until = nowMs + durationMs.coerceAtLeast(180L)
+        echoGuardUntilMs = maxOf(echoGuardUntilMs, until)
+    }
+
+    fun isAudioPlaying(nowMs: Long = System.currentTimeMillis()): Boolean = nowMs < queuedAudioEndMs
+
+    fun isBusy(nowMs: Long = System.currentTimeMillis()): Boolean = nowMs < maxOf(queuedAudioEndMs, echoGuardUntilMs)
+
+    fun reset() {
+        queuedAudioEndMs = 0L
+        echoGuardUntilMs = 0L
+    }
+}
+
 class LiveAudioPipeline {
     companion object {
         const val INPUT_SAMPLE_RATE = 16000
@@ -35,8 +64,7 @@ class LiveAudioPipeline {
     private var player: AudioTrack? = null
     private val playerLock = Any()
 
-    @Volatile
-    private var playbackBusyUntilMs = 0L
+    internal val echoWindow = PlaybackEchoWindow()
 
     fun startPlayback() {
         synchronized(playerLock) {
@@ -45,12 +73,12 @@ class LiveAudioPipeline {
                 OUTPUT_SAMPLE_RATE,
                 AudioFormat.CHANNEL_OUT_MONO,
                 AudioFormat.ENCODING_PCM_16BIT
-            ).coerceAtLeast(4800)
+            ).coerceAtLeast(3840)
 
             player = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build()
                 )
@@ -72,11 +100,9 @@ class LiveAudioPipeline {
     fun playPcm24k(pcmBytes: ByteArray): Float {
         if (pcmBytes.isEmpty()) return 0f
         // 24 kHz mono 16-bit PCM = 48,000 bytes/sec = 48 bytes/ms
-        val durationMs = (pcmBytes.size / 48L).coerceAtLeast(25L)
-        val now = System.currentTimeMillis()
-        val baseEnd = maxOf(now, playbackBusyUntilMs)
-        // Hold echo guard 1100ms after last speaker sample so room acoustics cannot re-trigger mic
-        playbackBusyUntilMs = baseEnd + durationMs + 1100L
+        val durationMs = (pcmBytes.size / 48L).coerceAtLeast(20L)
+        val tailGuardMs = if (echoCanceler?.enabled == true) 180L else 320L
+        echoWindow.recordAudioChunk(durationMs = durationMs, tailGuardMs = tailGuardMs)
         synchronized(playerLock) {
             if (player == null) startPlayback()
             player?.write(pcmBytes, 0, pcmBytes.size)
@@ -85,14 +111,15 @@ class LiveAudioPipeline {
     }
 
     fun markExternalPlayback(durationMs: Long) {
-        val until = System.currentTimeMillis() + durationMs.coerceAtLeast(400L)
-        playbackBusyUntilMs = maxOf(playbackBusyUntilMs, until)
+        echoWindow.markExternalGuard(durationMs)
     }
 
-    fun isSpeakerBusy(): Boolean = System.currentTimeMillis() < playbackBusyUntilMs
+    fun isAudioPlaying(): Boolean = echoWindow.isAudioPlaying()
+
+    fun isSpeakerBusy(): Boolean = echoWindow.isBusy()
 
     fun flushPlayback() {
-        playbackBusyUntilMs = 0L
+        echoWindow.reset()
         synchronized(playerLock) {
             runCatching {
                 player?.pause()
@@ -103,7 +130,7 @@ class LiveAudioPipeline {
     }
 
     fun stopPlayback() {
-        playbackBusyUntilMs = 0L
+        echoWindow.reset()
         synchronized(playerLock) {
             runCatching {
                 player?.pause()
@@ -123,7 +150,7 @@ class LiveAudioPipeline {
             INPUT_SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT
-        ).coerceAtLeast(3200)
+        ).coerceAtLeast(2560)
 
         val rec = AudioRecord(
             MediaRecorder.AudioSource.VOICE_COMMUNICATION,
@@ -139,7 +166,7 @@ class LiveAudioPipeline {
             }.getOrNull()
         }
 
-        val chunk = ByteArray(3200) // 100 ms at 16 kHz mono 16-bit
+        val chunk = ByteArray(1920) // 60 ms at 16 kHz mono 16-bit for crisp low-latency VAD
         isCapturing = true
         try {
             rec.startRecording()
