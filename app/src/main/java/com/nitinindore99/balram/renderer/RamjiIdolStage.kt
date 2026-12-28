@@ -806,8 +806,7 @@ private class FilamentStageHolder(
             view.renderQuality = View.RenderQuality().apply {
                 hdrColorBuffer = View.QualityLevel.MEDIUM
             }
-            view.setShadowingEnabled(true)
-            view.setShadowType(View.ShadowType.PCF)
+            view.setShadowingEnabled(false)
             view.multiSampleAntiAliasingOptions = View.MultiSampleAntiAliasingOptions().apply {
                 enabled = false
             }

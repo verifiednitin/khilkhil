@@ -483,4 +483,16 @@ class BalRamUnitTests {
         assertEquals("END_SENSITIVITY_HIGH", vad.getString("endOfSpeechSensitivity"))
         assertTrue(vad.getInt("silenceDurationMs") <= 400)
     }
+
+    @Test
+    fun `offline chat responder answers greetings counting and family naturally instead of echoing`() {
+        val greet = com.nitinindore99.balram.audio.OfflineChatResponder.reply("नमस्ते रामजी", "आरव")
+        assertTrue(greet.contains("जय श्री राम आरव") && !greet.contains("आपने कहा"))
+
+        val count = com.nitinindore99.balram.audio.OfflineChatResponder.reply("1 2 3 सुनाओ")
+        assertTrue(count.contains("एक, दो, तीन"))
+
+        val mom = com.nitinindore99.balram.audio.OfflineChatResponder.reply("मम्मी बुला रही हैं", "मीरा")
+        assertTrue(mom.contains("मम्मी-पापा") && !mom.contains("आपने कहा"))
+    }
 }

@@ -88,6 +88,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nitinindore99.balram.audio.DevotionalMusicPlayer
 import com.nitinindore99.balram.audio.LiveAudioPipeline
+import com.nitinindore99.balram.audio.OfflineChatResponder
 import com.nitinindore99.balram.audio.OfflineSpeechListener
 import com.nitinindore99.balram.audio.OfflineVoiceCommand
 import com.nitinindore99.balram.audio.VoiceCommandRouter
@@ -212,10 +213,13 @@ private fun RamjiApp(activity: MainActivity) {
     var lastAskedQuestionText by remember { mutableStateOf<String?>(null) }
     val askedQuestionsHistory = remember { mutableStateListOf<String>() }
 
+    val appLaunchedAtMs = remember { System.currentTimeMillis() }
     var lastQuestionAskedAtMs by remember { mutableLongStateOf(0L) }
     var lastUserReplyAtMs by remember { mutableLongStateOf(0L) }
     var lastOwnAudioEndedAtMs by remember { mutableLongStateOf(0L) }
+    var wasOwnOutputActive by remember { mutableStateOf(false) }
     var welcomePhase by remember { mutableIntStateOf(0) } // 0=pending 2s, 1=greet sent, 2=done
+    var offlineRetryTick by remember { mutableIntStateOf(0) }
 
     var lastToolHandledAtMs by remember { mutableLongStateOf(0L) }
     var lastHandledTranscript by remember { mutableStateOf("") }
@@ -240,14 +244,17 @@ private fun RamjiApp(activity: MainActivity) {
     var offlineChimeEnergy by remember { mutableFloatStateOf(0f) }
     var reactionNonce by remember { mutableIntStateOf(0) }
 
-    // Block mic & offline speech whenever Ramji speaks/sings (+1.1s echo guard) so he never hears himself
+    // Block mic & offline speech ONLY when Ramji actually speaks/dances, plus crisp 260ms transition tail
     LaunchedEffect(ttsSpeaking, isDancing, liveState) {
-        if (ttsSpeaking || isDancing || liveState == GeminiLiveClient.ConnectionState.SPEAKING) {
-            geminiClient.blockMicFor(1200L)
+        val nowOwnActive = ttsSpeaking || isDancing || liveState == GeminiLiveClient.ConnectionState.SPEAKING
+        if (nowOwnActive) {
+            wasOwnOutputActive = true
+            geminiClient.blockMicFor(450L)
             offlineSpeech.stopListening()
-        } else {
+        } else if (wasOwnOutputActive) {
+            wasOwnOutputActive = false
             lastOwnAudioEndedAtMs = System.currentTimeMillis()
-            geminiClient.blockMicFor(1100L)
+            geminiClient.blockMicFor(260L)
         }
     }
 
@@ -357,7 +364,7 @@ private fun RamjiApp(activity: MainActivity) {
             (liveState == GeminiLiveClient.ConnectionState.LISTENING ||
                 liveState == GeminiLiveClient.ConnectionState.SPEAKING)
         ) {
-            val addressed = personalizeHindi("कृपया अत्यंत सरल, विनम्र हिंदी में केवल यह एक प्रश्न पूछें और फिर कम से कम 10 सेकंड चुप रहकर ध्यान से सुनें: '$qText'")
+            val addressed = personalizeHindi("प्यारी, दोस्ताना और जीवंत हिंदी में यह छोटा सवाल पूछो (और बच्चे के जवाब पर मज़ेदार बात आगे बढ़ाओ): '$qText'")
             geminiClient.sendTextPrompt(addressed)
         } else {
             triggerLocalPlay(
@@ -669,7 +676,7 @@ private fun RamjiApp(activity: MainActivity) {
         if (liveState == GeminiLiveClient.ConnectionState.SPEAKING ||
             ttsSpeaking ||
             isDancing ||
-            (now - lastOwnAudioEndedAtMs) < 1100L
+            (now - lastOwnAudioEndedAtMs) < 320L
         ) {
             return@LaunchedEffect
         }
@@ -683,7 +690,7 @@ private fun RamjiApp(activity: MainActivity) {
             return@LaunchedEffect
         }
 
-        if (now - lastToolHandledAtMs < 2500L) return@LaunchedEffect
+        if (now - lastToolHandledAtMs < 2000L) return@LaunchedEffect
 
         when (VoiceCommandRouter.classifyOfflineHindiCommand(text)) {
             OfflineVoiceCommand.DANCE -> startDevotionalDance()
@@ -691,13 +698,8 @@ private fun RamjiApp(activity: MainActivity) {
             OfflineVoiceCommand.OPEN_SETTINGS -> openParentSettingsByVoice()
             OfflineVoiceCommand.OPEN_STORIES -> openStoriesLibraryByVoice()
             OfflineVoiceCommand.ENCOURAGE_FOOD -> {
-                transientMood = LordRamRenderer.Mood.SPEAKING
+                transientMood = LordRamRenderer.Mood.BLESSING
                 reactionNonce += 1
-                geminiClient.sendTextPrompt(
-                    personalizeHindi(
-                        "बच्चे ने खाने के बारे में बात की। भोजन कभी न टालने और अभी प्यार से रोटी-सब्ज़ी, दाल-चावल या दूध खाने के लिए सरल और उत्साहित हिंदी में प्रेरित करो।"
-                    )
-                )
             }
             OfflineVoiceCommand.CLOSE_PANEL -> {
                 showAboutDialog = false
@@ -708,7 +710,7 @@ private fun RamjiApp(activity: MainActivity) {
         }
     }
 
-    // Offline hands-free Hindi speech listener (paused + 1.2s cooldown when Ramji speaks so he never hears himself)
+    // Offline hands-free Hindi speech listener with snappy 250ms restart & automatic retry
     LaunchedEffect(
         activeScreen,
         liveMode,
@@ -721,6 +723,7 @@ private fun RamjiApp(activity: MainActivity) {
         ttsSpeaking,
         isDancing,
         dailyLimitReached,
+        offlineRetryTick,
     ) {
         if (activeScreen == ActiveScreen.HOME &&
             liveMode == LiveMode.NONE &&
@@ -735,14 +738,15 @@ private fun RamjiApp(activity: MainActivity) {
             !dailyLimitReached &&
             offlineSpeech.isAvailable
         ) {
-            delay(1200L)
+            delay(250L)
             offlineSpeech.startListening(
                 onResultText = { spoken ->
                     val now = System.currentTimeMillis()
                     if (ttsSpeaking || isDancing ||
                         liveState == GeminiLiveClient.ConnectionState.SPEAKING ||
-                        (now - lastOwnAudioEndedAtMs) < 1100L
+                        (now - lastOwnAudioEndedAtMs) < 320L
                     ) {
+                        offlineRetryTick += 1
                         return@startListening
                     }
                     lastUserReplyAtMs = now
@@ -793,9 +797,16 @@ private fun RamjiApp(activity: MainActivity) {
                         }
                         OfflineVoiceCommand.UNKNOWN_CHAT -> triggerLocalPlay(
                             mood = LordRamRenderer.Mood.SPEAKING,
-                            message = personalizeHindi("आपने कहा “$spoken” — बहुत अच्छा! आप “कहानी सुनाओ”, “भजन पर नाचो” या “सवाल पूछो” भी बोल सकते हैं!"),
+                            message = OfflineChatResponder.reply(spoken, settingsSnapshot.userName),
                             playChime = true,
                         )
+                    }
+                    offlineRetryTick += 1
+                },
+                onErrorMsg = {
+                    scope.launch {
+                        delay(450L)
+                        offlineRetryTick += 1
                     }
                 },
             )
@@ -812,7 +823,7 @@ private fun RamjiApp(activity: MainActivity) {
         }
     }
 
-    // Welcome sequence: Wait 2s on open -> greet as Ramlala -> wait 7s for reply -> ask 1 question if no reply
+    // Welcome sequence: Wait 2s from open -> greet as Ramlala -> wait 7s for reply -> ask 1 question if no reply
     LaunchedEffect(
         activeScreen,
         welcomePhase,
@@ -834,12 +845,14 @@ private fun RamjiApp(activity: MainActivity) {
             return@LaunchedEffect
         }
         if (welcomePhase == 0) {
-            delay(RamjiAppConfig.WELCOME_INITIAL_DELAY_MS)
+            val remainingMs = (RamjiAppConfig.WELCOME_INITIAL_DELAY_MS - (System.currentTimeMillis() - appLaunchedAtMs))
+                .coerceAtLeast(0L)
+            if (remainingMs > 0L) delay(remainingMs)
             // Only start welcome if no user speech happened yet
             if (welcomePhase == 0 && lastUserReplyAtMs == 0L) {
                 if (liveMode != LiveMode.NONE && liveState == GeminiLiveClient.ConnectionState.LISTENING) {
                     geminiClient.sendTextPrompt(
-                        "बहुत प्यार से मुस्कुराते हुए ठीक यही स्वागत व परिचय बोलो (अभी कोई अतिरिक्त सवाल मत जोड़ना): '${RamjiAppConfig.WELCOME_INTRO_LINE}'"
+                        "प्यारी मुस्कुराहट के साथ ठीक यही परिचय बोलो: '${RamjiAppConfig.WELCOME_INTRO_LINE}'"
                     )
                     welcomePhase = 1
                 } else if (!hasApiKey || !isOnline) {
@@ -855,7 +868,7 @@ private fun RamjiApp(activity: MainActivity) {
         } else if (welcomePhase == 1) {
             // Wait until welcome greeting finishes playing, then wait 7 seconds for child's reply
             while (ttsSpeaking || liveState == GeminiLiveClient.ConnectionState.SPEAKING) {
-                delay(200L)
+                delay(150L)
             }
             val introFinishedAtMs = System.currentTimeMillis()
             delay(RamjiAppConfig.WELCOME_FOLLOWUP_WAIT_MS)
