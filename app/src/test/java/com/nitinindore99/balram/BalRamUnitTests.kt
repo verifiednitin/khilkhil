@@ -505,4 +505,58 @@ class BalRamUnitTests {
         val instr = GeminiLiveProtocol.buildRamjiSystemInstruction()
         assertTrue(instr.contains("रघुपति राघव राजा राम"))
     }
+
+    @Test
+    fun `native Rust ramji_core JNI powers DSP, multi-bhajan synth, NLU, quizzes, stars, and stage solver`() {
+        assertTrue(
+            "Expected host libramji_core.so to load cleanly via java.library.path",
+            com.nitinindore99.balram.rust.RustCoreBridge.isNativeLoaded,
+        )
+        assertTrue(
+            com.nitinindore99.balram.rust.RustCoreBridge.nativeEngineVersion().contains("ramji_core v3.0.0"),
+        )
+
+        // All 3 Bhajan tracks synthesize bounded non-silent audio
+        for (bhajanId in 0..2) {
+            val pcm = com.nitinindore99.balram.rust.RustCoreBridge.nativeSynthesizeBhajan(24_000, 1500, bhajanId, true)
+            assertEquals(36_000, pcm.size)
+            assertTrue(pcm.any { kotlin.math.abs(it.toInt()) > 300 })
+        }
+
+        // Hindi NLU routing covers new quiz/star/habit commands + voice navigation
+        assertEquals(
+            com.nitinindore99.balram.audio.OfflineVoiceCommand.START_QUIZ_OR_RIDDLE,
+            com.nitinindore99.balram.audio.VoiceCommandRouter.classifyOfflineHindiCommand("मज़ेदार पहेली सुनाओ"),
+        )
+        assertEquals(
+            com.nitinindore99.balram.audio.OfflineVoiceCommand.SHOW_REWARD_STARS,
+            com.nitinindore99.balram.audio.VoiceCommandRouter.classifyOfflineHindiCommand("मेरे कितने तारे हो गए"),
+        )
+        assertEquals(
+            com.nitinindore99.balram.audio.OfflineVoiceCommand.OPEN_SETTINGS,
+            com.nitinindore99.balram.audio.VoiceCommandRouter.classifyOfflineHindiCommand("सेटिंग खोलो"),
+        )
+
+        // Rust CompanionBrain learns child name & awards stars for quiz + habit
+        val nameTurn = com.nitinindore99.balram.audio.OfflineChatResponder.processTurn("मेरा नाम अनन्या है")
+        assertEquals("अनन्या", nameTurn.extractedName)
+        val quizPrompt = com.nitinindore99.balram.rust.RustCoreBridge.nativeBrainStartQuiz()
+        assertTrue(quizPrompt.contains("पतंग"))
+        val solved = com.nitinindore99.balram.audio.OfflineChatResponder.processTurn("पहला पतंग")
+        assertTrue(solved.awardedStar)
+        assertTrue(solved.totalStars >= 1)
+
+        // Rust 3D stage solver produces bounded 17-float pose
+        val stageHandle = com.nitinindore99.balram.rust.RustCoreBridge.nativeStageCreate()
+        assertTrue(stageHandle != 0L)
+        val pose = com.nitinindore99.balram.rust.RustCoreBridge.nativeStageStep(stageHandle, 0.03f, 0.5f, 4.0f)
+        com.nitinindore99.balram.rust.RustCoreBridge.nativeStageDestroy(stageHandle)
+        assertEquals(17, pose.size)
+        assertTrue(pose[4] in 0f..1f)
+
+        // Rust math gate stays within tables <= 10
+        val ch = com.nitinindore99.balram.rust.RustCoreBridge.nativeGenerateMathChallenge()
+        assertTrue(ch[0] in 2..10 && ch[1] in 2..5)
+        assertTrue(com.nitinindore99.balram.rust.RustCoreBridge.nativeVerifyMathChallenge(ch[0], ch[1], (ch[0] * ch[1]).toString()))
+    }
 }

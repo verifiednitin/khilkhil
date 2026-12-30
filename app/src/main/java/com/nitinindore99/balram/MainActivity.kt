@@ -39,8 +39,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Cameraswitch
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -100,6 +98,7 @@ import com.nitinindore99.balram.gemini.ParentSettingsStore
 import com.nitinindore99.balram.gemini.RamjiQuestionEngine
 import com.nitinindore99.balram.renderer.LordRamRenderer
 import com.nitinindore99.balram.renderer.RamjiIdolStage
+import com.nitinindore99.balram.rust.RustCoreBridge
 import com.nitinindore99.balram.stories.HindiStories
 import com.nitinindore99.balram.stories.StoryNarrator
 import com.nitinindore99.balram.ui.CameraPreviewBox
@@ -108,6 +107,7 @@ import com.nitinindore99.balram.ui.StoriesScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.LocalTime
 
 private enum class ActiveScreen { HOME, STORIES }
 private enum class LiveMode { NONE, VOICE, CAMERA }
@@ -170,8 +170,11 @@ private fun RamjiApp(activity: MainActivity) {
     val devotionalMusic = remember { DevotionalMusicPlayer() }
 
     var settingsSnapshot by remember { mutableStateOf(settingsStore.getSnapshot()) }
-    LaunchedEffect(settingsSnapshot.voiceSpeed) {
+    LaunchedEffect(settingsSnapshot.voiceSpeed, settingsSnapshot.userName) {
         narrator.setVoiceSpeed(settingsSnapshot.voiceSpeed)
+        if (RustCoreBridge.isNativeLoaded) {
+            RustCoreBridge.nativeBrainSetChildName(settingsSnapshot.userName)
+        }
     }
 
     var activeScreen by remember { mutableStateOf(ActiveScreen.HOME) }
@@ -243,6 +246,16 @@ private fun RamjiApp(activity: MainActivity) {
     var transientMood by remember { mutableStateOf<LordRamRenderer.Mood?>(null) }
     var offlineChimeEnergy by remember { mutableFloatStateOf(0f) }
     var reactionNonce by remember { mutableIntStateOf(0) }
+    var starCelebrationVisible by remember { mutableStateOf(false) }
+    var starCelebrationNonce by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(starCelebrationNonce) {
+        if (starCelebrationNonce > 0) {
+            starCelebrationVisible = true
+            delay(2_600L)
+            starCelebrationVisible = false
+        }
+    }
 
     // Block mic & offline speech ONLY when Ramji actually speaks/dances, plus crisp 260ms transition tail
     LaunchedEffect(ttsSpeaking, isDancing, liveState) {
@@ -310,6 +323,7 @@ private fun RamjiApp(activity: MainActivity) {
         message: String,
         playChime: Boolean = false,
         speakLine: Boolean = true,
+        chimeKind: Int = 0,
     ) {
         stopDevotionalDance()
         transientMood = mood
@@ -317,7 +331,7 @@ private fun RamjiApp(activity: MainActivity) {
         if (playChime) {
             scope.launch {
                 offlineChimeEnergy = 0.65f
-                LiveAudioPipeline().playJoyfulChime()
+                LiveAudioPipeline().playJoyfulChime(kind = chimeKind)
                 offlineChimeEnergy = 0f
             }
         }
@@ -326,15 +340,70 @@ private fun RamjiApp(activity: MainActivity) {
         }
     }
 
+    fun triggerStarReward(spokenReason: String? = null) {
+        val total = settingsStore.addRewardStar()
+        settingsSnapshot = settingsStore.getSnapshot()
+        starCelebrationNonce += 1
+        transientMood = LordRamRenderer.Mood.LAUGHING
+        reactionNonce += 1
+        scope.launch {
+            offlineChimeEnergy = 0.72f
+            LiveAudioPipeline().playJoyfulChime(kind = 1)
+            offlineChimeEnergy = 0f
+        }
+        if (liveMode == LiveMode.NONE) {
+            val msg = spokenReason ?: personalizeHindi("वाह शाबाश! आपको मिला एक चमकीला दिव्य तारा! कुल तारे: $total!")
+            narrator.speak(msg, playWarmChime = false)
+        }
+    }
+
+    fun celebrateStarsByVoice() {
+        val total = settingsStore.getEarnedStars()
+        starCelebrationNonce += 1
+        transientMood = LordRamRenderer.Mood.BLESSING
+        reactionNonce += 1
+        scope.launch { LiveAudioPipeline().playJoyfulChime(kind = 1) }
+        val msg = personalizeHindi("आपके पास अभी पूरे $total चमकीले दिव्य तारे हैं! ऐसे ही अच्छे काम और पहेलियाँ खेलते रहो!")
+        if (liveMode != LiveMode.NONE && isOnline && liveState != GeminiLiveClient.ConnectionState.SPEAKING) {
+            geminiClient.sendTextPrompt("खुशी से यह बोलकर शाबाशी दो: '$msg'")
+        } else if (liveMode == LiveMode.NONE) {
+            narrator.speak(msg, playWarmChime = false)
+        }
+    }
+
+    fun startVoiceQuizOrRiddle() {
+        if (dailyLimitReached) return
+        stopDevotionalDance()
+        val riddlePrompt = if (RustCoreBridge.isNativeLoaded) {
+            RustCoreBridge.nativeBrainStartQuiz()
+        } else {
+            "पहेली सुनिए! बिना पंख आसमान में उड़ती हूँ, डोर से बंधी लहराती हूँ — बताओ मैं कौन? पहला पतंग, दूसरा मछली, या तीसरा कार?"
+        }
+        if (liveMode != LiveMode.NONE && isOnline && liveState != GeminiLiveClient.ConnectionState.SPEAKING) {
+            geminiClient.sendTextPrompt("उत्साह से बच्चों से यही पहेली/क्विज़ पूछो और जवाब की प्रतीक्षा करो: '$riddlePrompt'")
+        } else {
+            triggerLocalPlay(
+                mood = LordRamRenderer.Mood.SPEAKING,
+                message = riddlePrompt,
+                playChime = true,
+                speakLine = true,
+                chimeKind = 2,
+            )
+        }
+    }
+
     fun startDevotionalDance(fromToolCall: Boolean = false) {
         if (dailyLimitReached) return
         narrator.stop()
         transientMood = LordRamRenderer.Mood.LAUGHING
         reactionNonce += 1
+        val bhajanId = devotionalMusic.nextBhajanIndex()
+        val lyrics = DevotionalMusicPlayer.BHAJAN_LYRICS_LIST[bhajanId]
         devotionalMusic.startDevotionalDanceMusic(
             musicEnabled = settingsSnapshot.devotionalMusicEnabled,
             durationMs = RamjiAppConfig.DEVOTIONAL_DANCE_MIN_DURATION_MS,
             duckForVocals = true,
+            bhajanId = bhajanId,
             onComplete = {
                 if (liveMode == LiveMode.NONE) {
                     transientMood = LordRamRenderer.Mood.BLESSING
@@ -343,15 +412,10 @@ private fun RamjiApp(activity: MainActivity) {
             },
         )
         if (liveMode == LiveMode.NONE) {
-            narrator.speak(
-                DevotionalMusicPlayer.OFFLINE_BHAJAN_LYRICS,
-                playWarmChime = false,
-            )
+            narrator.speak(lyrics, playWarmChime = false)
         } else if (!fromToolCall && liveState != GeminiLiveClient.ConnectionState.SPEAKING) {
             geminiClient.sendTextPrompt(
-                personalizeHindi(
-                    "अब भजन नृत्य शुरू हो गया है — कृपया मधुर स्वर में 'रघुपति राघव राजा राम, पतित पावन सीता राम' भजन गाइए!",
-                ),
+                personalizeHindi("अब भजन नृत्य शुरू हो गया है — कृपया मधुर स्वर में यह भजन गाइए: '$lyrics'"),
             )
         }
     }
@@ -629,6 +693,20 @@ private fun RamjiApp(activity: MainActivity) {
                         "Started 16s devotional Ram bhajan dance with soft bansuri accompaniment. Now lovingly sing 'रघुपति राघव राजा राम, पतित पावन सीता राम' in Hindi!",
                     )
                 }
+                "start_quiz_or_riddle" -> {
+                    startVoiceQuizOrRiddle()
+                    geminiClient.sendToolResponse(call.id, call.name, "Asked a fun kid riddle or Ramayana quiz in Hindi.")
+                }
+                "award_good_habit_star" -> {
+                    val reason = call.args["reason"]
+                    triggerStarReward(reason)
+                    val total = settingsStore.getEarnedStars()
+                    geminiClient.sendToolResponse(call.id, call.name, "Awarded 1 divine reward star! Child now has $total stars.")
+                }
+                "show_reward_stars" -> {
+                    celebrateStarsByVoice()
+                    geminiClient.sendToolResponse(call.id, call.name, "Celebrated child's total reward stars (${settingsStore.getEarnedStars()}).")
+                }
                 "open_stories_library" -> {
                     geminiClient.sendToolResponse(call.id, call.name, "Opening stories library.")
                     openStoriesLibraryByVoice()
@@ -637,10 +715,19 @@ private fun RamjiApp(activity: MainActivity) {
                     geminiClient.sendToolResponse(call.id, call.name, "Acknowledged.")
                 }
                 "set_camera_mode" -> {
+                    val switchLens = call.args["switchLens"] == "true"
                     val enabled = call.args["enabled"] != "false"
-                    if (enabled && !camGranted) {
+                    if ((enabled || switchLens) && !camGranted) {
                         showPermissionDialog = true
                         geminiClient.sendToolResponse(call.id, call.name, "Requesting camera permission.")
+                    } else if (switchLens) {
+                        cameraActive = true
+                        cameraLensFacing = if (cameraLensFacing == CameraSelector.LENS_FACING_FRONT) {
+                            CameraSelector.LENS_FACING_BACK
+                        } else {
+                            CameraSelector.LENS_FACING_FRONT
+                        }
+                        geminiClient.sendToolResponse(call.id, call.name, "Switched camera lens.")
                     } else {
                         cameraActive = enabled
                         geminiClient.sendToolResponse(call.id, call.name, "Camera enabled=$enabled")
@@ -711,9 +798,31 @@ private fun RamjiApp(activity: MainActivity) {
 
         when (VoiceCommandRouter.classifyOfflineHindiCommand(text)) {
             OfflineVoiceCommand.DANCE -> startDevotionalDance()
+            OfflineVoiceCommand.START_QUIZ_OR_RIDDLE -> startVoiceQuizOrRiddle()
+            OfflineVoiceCommand.GOOD_HABIT_CHECK -> triggerStarReward()
+            OfflineVoiceCommand.SHOW_REWARD_STARS -> celebrateStarsByVoice()
             OfflineVoiceCommand.OPEN_ABOUT -> openAboutByVoice()
             OfflineVoiceCommand.OPEN_SETTINGS -> openParentSettingsByVoice()
             OfflineVoiceCommand.OPEN_STORIES -> openStoriesLibraryByVoice()
+            OfflineVoiceCommand.ENABLE_CAMERA -> {
+                val lower = text.lowercase()
+                when {
+                    lower.contains("बंद") || lower.contains("off") -> cameraActive = false
+                    lower.contains("बदल") || lower.contains("switch") || lower.contains("flip") -> {
+                        if (camGranted) {
+                            cameraActive = true
+                            cameraLensFacing = if (cameraLensFacing == CameraSelector.LENS_FACING_FRONT) {
+                                CameraSelector.LENS_FACING_BACK
+                            } else {
+                                CameraSelector.LENS_FACING_FRONT
+                            }
+                        } else {
+                            showPermissionDialog = true
+                        }
+                    }
+                    else -> if (camGranted) cameraActive = true else showPermissionDialog = true
+                }
+            }
             OfflineVoiceCommand.ENCOURAGE_FOOD -> {
                 transientMood = LordRamRenderer.Mood.BLESSING
                 reactionNonce += 1
@@ -783,8 +892,26 @@ private fun RamjiApp(activity: MainActivity) {
                             showAboutDialog = false
                             showParentSettings = false
                         }
-                        OfflineVoiceCommand.PLAY_RANDOM_STORY -> startRandomKidStory()
+                        OfflineVoiceCommand.PLAY_RANDOM_STORY -> {
+                            if (RustCoreBridge.isNativeLoaded) RustCoreBridge.nativeBrainRecordStory()
+                            startRandomKidStory()
+                        }
                         OfflineVoiceCommand.OPEN_STORIES -> openStoriesLibraryByVoice()
+                        OfflineVoiceCommand.START_QUIZ_OR_RIDDLE -> startVoiceQuizOrRiddle()
+                        OfflineVoiceCommand.SHOW_REWARD_STARS -> celebrateStarsByVoice()
+                        OfflineVoiceCommand.GOOD_HABIT_CHECK -> {
+                            val outcome = OfflineChatResponder.processTurn(spoken, settingsSnapshot.userName)
+                            if (outcome.awardedStar) {
+                                triggerStarReward(outcome.replyHindi)
+                            } else {
+                                triggerLocalPlay(
+                                    mood = LordRamRenderer.Mood.BLESSING,
+                                    message = outcome.replyHindi,
+                                    playChime = true,
+                                    chimeKind = 1,
+                                )
+                            }
+                        }
                         OfflineVoiceCommand.ENCOURAGE_FOOD -> triggerLocalPlay(
                             mood = LordRamRenderer.Mood.BLESSING,
                             message = personalizeHindi("वाह! खाना कभी मत टालो — अभी ताज़ी रोटी-सब्ज़ी, दाल-चावल और दूध प्यार से खाओ, तभी तो खूब ताकत और मुस्कान आएगी!"),
@@ -802,21 +929,65 @@ private fun RamjiApp(activity: MainActivity) {
                         )
                         OfflineVoiceCommand.ASK_QUESTION -> askNextConfiguredQuestion()
                         OfflineVoiceCommand.ENABLE_CAMERA -> {
-                            cameraActive = true
-                            autoLiveEnabled = true
-                            if (!camGranted) {
-                                showPermissionDialog = true
-                            } else if (!hasApiKey) {
-                                showNeedKeyDialog = true
-                            } else if (isOnline) {
-                                startOrRefreshLiveSession()
+                            val lower = spoken.lowercase()
+                            when {
+                                lower.contains("बंद") || lower.contains("off") -> cameraActive = false
+                                lower.contains("बदल") || lower.contains("switch") || lower.contains("flip") -> {
+                                    if (camGranted) {
+                                        cameraActive = true
+                                        cameraLensFacing = if (cameraLensFacing == CameraSelector.LENS_FACING_FRONT) {
+                                            CameraSelector.LENS_FACING_BACK
+                                        } else {
+                                            CameraSelector.LENS_FACING_FRONT
+                                        }
+                                    } else {
+                                        showPermissionDialog = true
+                                    }
+                                }
+                                else -> {
+                                    cameraActive = true
+                                    autoLiveEnabled = true
+                                    if (!camGranted) {
+                                        showPermissionDialog = true
+                                    } else if (!hasApiKey) {
+                                        showNeedKeyDialog = true
+                                    } else if (isOnline) {
+                                        startOrRefreshLiveSession()
+                                    }
+                                }
                             }
                         }
-                        OfflineVoiceCommand.UNKNOWN_CHAT -> triggerLocalPlay(
-                            mood = LordRamRenderer.Mood.SPEAKING,
-                            message = OfflineChatResponder.reply(spoken, settingsSnapshot.userName),
-                            playChime = true,
-                        )
+                        OfflineVoiceCommand.NEXT_PAGE -> {
+                            triggerLocalPlay(
+                                mood = LordRamRenderer.Mood.SPEAKING,
+                                message = "जब कहानी खुले तो अगला पन्ना अपने आप आ जाएगा दोस्त!",
+                            )
+                        }
+                        OfflineVoiceCommand.UNKNOWN_CHAT -> {
+                            val outcome = OfflineChatResponder.processTurn(spoken, settingsSnapshot.userName)
+                            if (outcome.extractedName.isNotBlank()) {
+                                settingsStore.saveUserName(outcome.extractedName)
+                                settingsSnapshot = settingsStore.getSnapshot()
+                            }
+                            if (outcome.awardedStar) {
+                                triggerStarReward(outcome.replyHindi)
+                            } else if (outcome.triggerDance) {
+                                startDevotionalDance()
+                            } else if (outcome.triggerStory) {
+                                startRandomKidStory()
+                            } else {
+                                val resolvedMood = when (outcome.moodCode) {
+                                    3 -> LordRamRenderer.Mood.LAUGHING
+                                    4 -> LordRamRenderer.Mood.BLESSING
+                                    else -> LordRamRenderer.Mood.SPEAKING
+                                }
+                                triggerLocalPlay(
+                                    mood = resolvedMood,
+                                    message = outcome.replyHindi,
+                                    playChime = true,
+                                )
+                            }
+                        }
                     }
                     offlineRetryTick += 1
                 },
@@ -840,7 +1011,7 @@ private fun RamjiApp(activity: MainActivity) {
         }
     }
 
-    // Welcome sequence: Wait 2s from open -> greet as Ramlala -> wait 7s for reply -> ask 1 question if no reply
+    // Welcome sequence: Wait 2s from open -> greet dynamically from Rust brain -> wait 7s for reply -> ask 1 question
     LaunchedEffect(
         activeScreen,
         welcomePhase,
@@ -867,15 +1038,20 @@ private fun RamjiApp(activity: MainActivity) {
             if (remainingMs > 0L) delay(remainingMs)
             // Only start welcome if no user speech happened yet
             if (welcomePhase == 0 && lastUserReplyAtMs == 0L) {
+                val dynamicWelcome = if (RustCoreBridge.isNativeLoaded) {
+                    RustCoreBridge.nativeBrainGetWelcomeLine(LocalTime.now().hour)
+                } else {
+                    RamjiAppConfig.WELCOME_INTRO_LINE
+                }
                 if (liveMode != LiveMode.NONE && liveState == GeminiLiveClient.ConnectionState.LISTENING) {
                     geminiClient.sendTextPrompt(
-                        "प्यारी मुस्कुराहट के साथ ठीक यही परिचय बोलो: '${RamjiAppConfig.WELCOME_INTRO_LINE}'"
+                        "प्यारी मुस्कुराहट के साथ ठीक यही परिचय बोलो: '$dynamicWelcome'",
                     )
                     welcomePhase = 1
                 } else if (!hasApiKey || !isOnline) {
                     triggerLocalPlay(
                         mood = LordRamRenderer.Mood.SPEAKING,
-                        message = RamjiAppConfig.WELCOME_INTRO_LINE,
+                        message = dynamicWelcome,
                         playChime = false,
                         speakLine = true,
                     )
@@ -1009,11 +1185,10 @@ private fun RamjiApp(activity: MainActivity) {
             }
 
             val ramjiCd = stringResource(R.string.cd_bal_ram)
-            val settingsCd = stringResource(R.string.cd_settings)
-            val switchCameraCd = stringResource(R.string.cd_switch_camera)
 
-            // Immersive full-screen video call layout:
-            // 3D Bal Ram in Ayodhya Courtyard + corner camera PiP + ONLY two small buttons (Settings & Camera Switch)
+            // Strict 0-button, 0-caption full-screen 3D voice-only experience:
+            // Full-screen 3D Ramji + unobtrusive corner camera PiP + transient golden star halo on reward.
+            // Everything (Stories, Quizzes/Riddles, Bhajan Dance, Camera Switch, Settings, About) opens by voice.
             Box(modifier = Modifier.fillMaxSize()) {
                 RamjiIdolStage(
                     mood = effectiveMood,
@@ -1026,9 +1201,9 @@ private fun RamjiApp(activity: MainActivity) {
 
                 // Corner camera preview PiP (shows whenever camera permission is granted & active)
                 val pipBorderColor = if (ttsSpeaking || liveState == GeminiLiveClient.ConnectionState.SPEAKING || isDancing) {
-                    Color(0xFFFFD54F) // radiant gold when Ramji speaks or dances
+                    Color(0xFFFFD54F) // radiant gold when Ramji speaks, sings, or dances
                 } else {
-                    Color(0xFF6EE7B7) // playful emerald glow when listening gently to child
+                    Color(0xFF6EE7B7) // soft emerald glow when listening gently to child
                 }
                 AnimatedVisibility(
                     visible = camGranted && cameraActive && !dailyLimitReached,
@@ -1054,89 +1229,56 @@ private fun RamjiApp(activity: MainActivity) {
                     }
                 }
 
-                // Button 1 of 2: Discreet warm rounded Settings button (math-gated)
-                IconButton(
-                    onClick = { openParentSettingsByVoice() },
+                // Pure visual golden star burst bloom when child earns a reward star (no text/captions)
+                AnimatedVisibility(
+                    visible = starCelebrationVisible && !dailyLimitReached,
+                    enter = fadeIn() + scaleIn(),
+                    exit = fadeOut() + scaleOut(),
                     modifier = Modifier
                         .safeDrawingPadding()
-                        .align(Alignment.TopStart)
-                        .padding(start = 12.dp, top = 12.dp)
-                        .size(44.dp)
-                        .background(Color(0x733A1E06), CircleShape),
+                        .align(Alignment.TopCenter)
+                        .padding(top = 24.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = settingsCd,
-                        tint = Color(0xFFFFF5CC),
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-
-                // Button 2 of 2: Discreet warm Front/Back Camera Switch button
-                IconButton(
-                    onClick = {
-                        if (!camGranted) {
-                            showPermissionDialog = true
-                        } else {
-                            cameraActive = true
-                            cameraLensFacing = if (cameraLensFacing == CameraSelector.LENS_FACING_FRONT) {
-                                CameraSelector.LENS_FACING_BACK
-                            } else {
-                                CameraSelector.LENS_FACING_FRONT
-                            }
-                        }
-                    },
-                    modifier = Modifier
-                        .safeDrawingPadding()
-                        .align(Alignment.TopEnd)
-                        .padding(
-                            top = if (camGranted && cameraActive && !dailyLimitReached) 146.dp else 12.dp,
-                            end = 12.dp,
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xCC5C2E05),
+                        border = BorderStroke(2.dp, Color(0xFFFFD54F)),
+                        shadowElevation = 10.dp,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = Color(0xFFFFE082),
+                            modifier = Modifier
+                                .padding(14.dp)
+                                .size(34.dp),
                         )
-                        .size(42.dp)
-                        .background(Color(0x7A3A1E06), CircleShape),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Cameraswitch,
-                        contentDescription = switchCameraCd,
-                        tint = Color(0xFFFFF5CC),
-                        modifier = Modifier.size(21.dp),
-                    )
+                    }
                 }
 
-                // Clean Hindi offline notice shown ONLY when internet is off (never crashes)
+                // Subtle icon-only offline indicator (zero captions / zero buttons on Home)
                 AnimatedVisibility(
                     visible = !isOnline && !dailyLimitReached,
                     enter = fadeIn(),
                     exit = fadeOut(),
                     modifier = Modifier
                         .safeDrawingPadding()
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 16.dp, start = 16.dp, end = 16.dp),
+                        .align(Alignment.TopStart)
+                        .padding(start = 14.dp, top = 14.dp),
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color(0xB83A1E06),
-                        border = BorderStroke(1.dp, Color(0x99FFD54F)),
+                        shape = CircleShape,
+                        color = Color(0x883A1E06),
+                        border = BorderStroke(1.dp, Color(0x80FFD54F)),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.WifiOff,
-                                contentDescription = null,
-                                tint = Color(0xFFFFE082),
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.offline_banner_hindi),
-                                color = Color(0xFFFFF8E1),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.WifiOff,
+                            contentDescription = stringResource(R.string.offline_banner_hindi),
+                            tint = Color(0xFFFFE082),
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .size(18.dp),
+                        )
                     }
                 }
 
@@ -1354,6 +1496,21 @@ private fun RamjiApp(activity: MainActivity) {
                             Text(
                                 text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                                 color = Color(0xFF8C5828),
+                                fontSize = 12.sp,
+                            )
+                            Text(
+                                text = if (RustCoreBridge.isNativeLoaded) {
+                                    "Engine: ${RustCoreBridge.nativeEngineVersion()}"
+                                } else {
+                                    "Engine: Ramji Kotlin Fallback"
+                                },
+                                color = Color(0xFF8C5828),
+                                fontSize = 12.sp,
+                            )
+                            Text(
+                                text = "Earned Stars: ${settingsSnapshot.earnedStars}",
+                                color = Color(0xFF6B3A10),
+                                fontWeight = FontWeight.Medium,
                                 fontSize = 12.sp,
                             )
                         }

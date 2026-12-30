@@ -85,7 +85,7 @@
 
     <!-- About -->
     <string name="about_title">About Ramji</string>
-    <string name="about_desc">An interactive 3D Bal Ram video-call companion speaking calm, polite Hindi with Ramayana stories, devotional bhajan dance, and real-time voice &amp; camera interaction.</string>
+    <string name="about_desc">An interactive 3D Ramji voice-only companion powered by a native Rust core (ramji_core) — modern Hindi conversation, voice quizzes &amp; riddles, reward stars, devotional bhajans, and live camera interaction.</string>
     <string name="settings_about_heading">About / Developer Info</string>
     <string name="about_developer_name_line">Name - Nithin Rajput</string>
     <string name="about_developer_github_line">GitHub - nitinindore99</string>

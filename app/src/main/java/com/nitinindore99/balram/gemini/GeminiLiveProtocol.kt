@@ -57,6 +57,8 @@ object GeminiLiveProtocol {
             - You can see through the user's corner camera (front or rear when switched). Greet warmly when they smile or show something uplifting.
             - When asked "कहानी सुनाओ" or for a story, call `play_random_story` AND tell a soulful Ramayana-aligned Hindi story.
             - When asked to dance ("नाचो", "नृत्य करो", "भजन पर नाचो", "भजन सुनाओ", "dance"), IMMEDIATELY call `start_devotional_dance` AND lovingly sing a sweet, simple Hindi Ram Bhajan aloud ("रघुपति राघव राजा राम, पतित पावन सीता राम! सिया वर रामचंद्र की जय!") so the child hears real Bhajan singing with the music.
+            - When asked for a riddle/quiz ("पहेली सुनाओ", "क्विज़ खेलो", "गेम खेलें"), call `start_quiz_or_riddle` and ask playfully! When the child answers correctly or shares a good habit (brushing, eating food, studying, wearing socks), call `award_good_habit_star`!
+            - When asked "मेरे कितने तारे", call `show_reward_stars`.
             - When asked to ask a question ("सवाल पूछो"), call `ask_random_question`.
             - When asked for Settings or About, call `open_parent_settings` or `open_about`.
             - When asked to switch/toggle camera ("कैमरा बदलो", "कैमरा चालू/बंद करो"), call `set_camera_mode`.
@@ -89,6 +91,28 @@ object GeminiLiveProtocol {
             )
             put(
                 functionDecl(
+                    name = "start_quiz_or_riddle",
+                    description = "Starts a playful Hindi riddle or Ramayana quiz game when the child says पहेली सुनाओ or क्विज़ खेलो.",
+                ),
+            )
+            put(
+                functionDecl(
+                    name = "award_good_habit_star",
+                    description = "Awards +1 divine reward star when the child answers a riddle right or completes a good habit like eating food, brushing, or studying.",
+                    properties = JSONObject().put(
+                        "reason",
+                        JSONObject().put("type", "string").put("description", "Short Hindi reason for awarding the star"),
+                    ),
+                ),
+            )
+            put(
+                functionDecl(
+                    name = "show_reward_stars",
+                    description = "Shows the child's current earned reward stars celebration on screen.",
+                ),
+            )
+            put(
+                functionDecl(
                     name = "open_stories_library",
                     description = "Opens the Hindi Stories library screen by voice.",
                 ),
@@ -108,11 +132,16 @@ object GeminiLiveProtocol {
             put(
                 functionDecl(
                     name = "set_camera_mode",
-                    description = "Turns camera preview on/off or switches between front and back camera.",
-                    properties = JSONObject().put(
-                        "enabled",
-                        JSONObject().put("type", "boolean").put("description", "true to enable camera, false to disable"),
-                    ),
+                    description = "Turns camera preview on/off or switches between front and back camera ('switch' / true / false).",
+                    properties = JSONObject()
+                        .put(
+                            "enabled",
+                            JSONObject().put("type", "boolean").put("description", "true to enable camera, false to disable"),
+                        )
+                        .put(
+                            "switchLens",
+                            JSONObject().put("type", "boolean").put("description", "true to swap between front and rear camera"),
+                        ),
                     required = listOf("enabled"),
                 ),
             )

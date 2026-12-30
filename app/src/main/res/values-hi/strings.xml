@@ -85,7 +85,7 @@
 
     <!-- About -->
     <string name="about_title">रामजी के बारे में</string>
-    <string name="about_desc">3D बाल राम के साथ वीडियो कॉल जैसा मर्यादित साथी — शुद्ध सरल हिंदी बातचीत, भारतीय भजन नृत्य, रामायण कथाएँ और लाइव कैमरा इंटरैक्शन।</string>
+    <string name="about_desc">Rust Core (ramji_core) से संचालित 100% वॉइस-इंटरैक्टिव 3D रामजी साथी — सरल हिंदी बातचीत, पहेलियाँ व रामायण क्विज़, सितारे इनाम, भजन नृत्य और लाइव कैमरा।</string>
     <string name="settings_about_heading">अबाउट / डेवलपर की जानकारी</string>
     <string name="about_developer_name_line">Name - Nithin Rajput</string>
     <string name="about_developer_github_line">GitHub - nitinindore99</string>
