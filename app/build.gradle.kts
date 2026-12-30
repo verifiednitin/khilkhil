@@ -86,6 +86,15 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        unitTests.all {
+            it.systemProperty(
+                "java.library.path",
+                "${rootProject.projectDir}/rust/ramji_core/target/host-jvm",
+            )
+        }
+    }
+
     androidResources {
         ignoreAssetsPattern =
             "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!ramji_original.glb"

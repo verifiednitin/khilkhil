@@ -1,0 +1,16 @@
+[package]
+name = "ramji_core"
+version = "3.0.0"
+edition = "2021"
+description = "Native Rust engine for Ramji 3D Companion: Audio DSP, Bhajan Synth, Hindi NLU, Companion Brain, Quiz/Riddles, Guardrails, and 3D Pose Solver."
+
+[lib]
+name = "ramji_core"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

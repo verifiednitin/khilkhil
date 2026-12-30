@@ -22,10 +22,16 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'
 
+      - name: Setup Rust targets & build native ramji_core (.so)
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo test --manifest-path rust/ramji_core/Cargo.toml
+          bash rust/build_android.sh
+
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Run unit tests
+      - name: Run unit tests (Kotlin + Rust JNI)
         run: ./gradlew testDebugUnitTest --no-daemon
 
       - name: Build Debug APK
