@@ -45,6 +45,7 @@ import com.google.android.filament.utils.Manipulator
 import com.google.android.filament.utils.ModelViewer
 import com.google.android.filament.utils.Utils
 import com.nitinindore99.balram.config.RamjiAppConfig
+import com.nitinindore99.balram.rust.RustCoreBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
@@ -122,6 +123,14 @@ internal class BabyRamStageController {
     private var nextIdleBlinkAtSec: Float = 2.8f
     private var nextIdleWaveAtSec: Float = 10.5f
 
+    private var kotlinOwnsOneShotLifecycle: Boolean = false
+
+    private val rustStageHandle: Long = if (RustCoreBridge.isNativeLoaded) {
+        RustCoreBridge.nativeStageCreate()
+    } else {
+        0L
+    }
+
     fun updateAvailableClips(names: Set<String>) {
         if (names.isNotEmpty()) {
             availableClipNames = names
@@ -129,6 +138,9 @@ internal class BabyRamStageController {
     }
 
     fun setDancing(dancing: Boolean) {
+        if (rustStageHandle != 0L) {
+            RustCoreBridge.nativeStageSetDancing(rustStageHandle, dancing)
+        }
         if (isDanceLocked == dancing) return
         isDanceLocked = dancing
         if (dancing) {
@@ -149,6 +161,9 @@ internal class BabyRamStageController {
     }
 
     fun setMood(mood: LordRamRenderer.Mood) {
+        if (rustStageHandle != 0L) {
+            RustCoreBridge.nativeStageSetMood(rustStageHandle, mood.ordinal)
+        }
         if (currentMood == mood) return
         currentMood = mood
         if (isDanceLocked || isOneShotPlaying) {
@@ -182,6 +197,7 @@ internal class BabyRamStageController {
         val reaction = CharacterHitZones.pickRotatingReaction(zone, count)
 
         isDanceLocked = false
+        kotlinOwnsOneShotLifecycle = true
         lastTappedZone = zone
         activeExpression = reaction.expression
         val clip = CharacterHitZones.resolveBestClip(reaction.preferredClips, availableClipNames)
@@ -199,6 +215,22 @@ internal class BabyRamStageController {
         return CharacterHitZones.toLegacyTouchZone(event.zone)
     }
 
+    private fun clipIdToName(id: Int): String {
+        val preferred = when (id) {
+            1 -> listOf(CLIP_LOOK_AROUND, CLIP_IDLE)
+            2 -> listOf(CLIP_WAVE, CLIP_IDLE)
+            3 -> listOf(CLIP_NOD, CLIP_IDLE)
+            4 -> listOf(CLIP_TALK, CLIP_IDLE)
+            5 -> listOf(CLIP_LAUGH, CLIP_DANCE, CLIP_IDLE)
+            6 -> listOf(CLIP_BLESSING, CLIP_NAMASTE, CLIP_WAVE, CLIP_IDLE)
+            7 -> listOf(CLIP_DANCE, CLIP_DANCE_BHAJAN, CLIP_WAVE)
+            8 -> listOf(CLIP_DANCE_BHAJAN, CLIP_DANCE, CLIP_WAVE)
+            9 -> listOf(CLIP_DANCE_FOLK, CLIP_DANCE, CLIP_WAVE)
+            else -> listOf(CLIP_IDLE)
+        }
+        return CharacterHitZones.resolveBestClip(preferred, availableClipNames)
+    }
+
     fun step(
         dtSec: Float,
         rawVoiceEnergy: Float,
@@ -209,6 +241,46 @@ internal class BabyRamStageController {
 
         val currentDuration = (clipDurations[currentClip] ?: DEFAULT_CLIP_DURATION_SEC)
             .coerceAtLeast(MIN_CLIP_DURATION_SEC)
+
+        if (kotlinOwnsOneShotLifecycle && !isOneShotPlaying && prevClip == null) {
+            kotlinOwnsOneShotLifecycle = false
+        }
+
+        if (rustStageHandle != 0L && !kotlinOwnsOneShotLifecycle) {
+            val packet = RustCoreBridge.nativeStageStep(rustStageHandle, dt, rawVoiceEnergy, currentDuration)
+            if (packet.size >= 17) {
+                val curClipName = clipIdToName(packet[0].toInt())
+                val prevId = packet[2].toInt()
+                val prevClipName = if (prevId >= 0) clipIdToName(prevId) else null
+                currentClip = curClipName
+                currentTimeSec = packet[1]
+                prevClip = prevClipName
+                prevTimeSec = packet[3]
+                val mouthScale = if (packet[5] > 1.001f) packet[5] else null
+                return FrameOutput(
+                    currentClip = curClipName,
+                    currentTimeSec = packet[1],
+                    prevClip = prevClipName,
+                    prevTimeSec = packet[3],
+                    crossFadeAlpha = packet[4],
+                    mouthScaleY = mouthScale,
+                    blinkWeight = packet[6],
+                    smileWeight = packet[7],
+                    blushWeight = packet[8],
+                    jawOpenWeight = packet[9],
+                    visemeWave = (0.5f + 0.5f * sin(clockSec * 14f)) * rawVoiceEnergy.coerceIn(0f, 1f),
+                    proceduralPose = ProceduralPose(
+                        offsetY = packet[10],
+                        rotXDeg = packet[11],
+                        rotYDeg = packet[12],
+                        rotZDeg = packet[13],
+                        scaleX = packet[14],
+                        scaleY = packet[15],
+                        scaleZ = packet[16],
+                    ),
+                )
+            }
+        }
 
         currentTimeSec += dt
         if (currentLooping) {

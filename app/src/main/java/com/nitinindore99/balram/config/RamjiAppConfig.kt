@@ -19,7 +19,7 @@ object RamjiAppConfig {
 
     const val DEVOTIONAL_DANCE_MIN_DURATION_MS = 16_000L
 
-    const val SETTINGS_SCHEMA_VERSION = 2
+    const val SETTINGS_SCHEMA_VERSION = 3
     const val MAX_MATH_GATE_ATTEMPTS = 3
     const val MATH_GATE_LOCKOUT_SECONDS = 30
 

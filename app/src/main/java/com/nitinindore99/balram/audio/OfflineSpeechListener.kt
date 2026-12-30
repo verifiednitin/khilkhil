@@ -6,6 +6,8 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.nitinindore99.balram.rust.BrainTurnOutcome
+import com.nitinindore99.balram.rust.RustCoreBridge
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,110 +24,57 @@ enum class OfflineVoiceCommand {
     OPEN_SETTINGS,
     OPEN_ABOUT,
     CLOSE_PANEL,
+    START_QUIZ_OR_RIDDLE,
+    SHOW_REWARD_STARS,
+    GOOD_HABIT_CHECK,
+    NEXT_PAGE,
     UNKNOWN_CHAT,
 }
 
 object VoiceCommandRouter {
     fun classifyOfflineHindiCommand(spoken: String): OfflineVoiceCommand {
+        if (RustCoreBridge.isNativeLoaded) {
+            return RustCoreBridge.intentFromCode(RustCoreBridge.nativeClassifyIntent(spoken))
+        }
         val text = spoken.lowercase().trim()
         return when {
-            text.contains("about") || text.contains("अबाउट") || text.contains("एबाउट") ||
-                text.contains("डेवलपर") || text.contains("developer") || text.contains("क्रेडिट") ||
-                text.contains("credit") || text.contains("बारे में") || text.contains("nithin") ||
-                text.contains("नितिन") ->
-                OfflineVoiceCommand.OPEN_ABOUT
-            text.contains("सेटिंग") || text.contains("setting") || text.contains("api key") ||
-                text.contains("आवाज़ बदल") || text.contains("आवाज बदल") ->
-                OfflineVoiceCommand.OPEN_SETTINGS
-            text.contains("वापस") || text.contains("back") || text.contains("बंद") || text.contains("close") ->
-                OfflineVoiceCommand.CLOSE_PANEL
-            text.contains("नाच") || text.contains("नृत्य") || text.contains("nacho") || text.contains("dance") ->
-                OfflineVoiceCommand.DANCE
-            text.contains("कहानी") || text.contains("कहानिय") || text.contains("kahani") ||
-                text.contains("story") || text.contains("stories") -> {
-                if (text.contains("किताब") || text.contains("सब") || text.contains("लिस्ट") ||
-                    text.contains("all") || text.contains("कहानिय") || text.contains("stories")
-                ) {
-                    OfflineVoiceCommand.OPEN_STORIES
-                } else {
-                    OfflineVoiceCommand.PLAY_RANDOM_STORY
-                }
-            }
-            text.contains("खाना") || text.contains("भोजन") || text.contains("रोटी") ||
-                text.contains("दाल") || text.contains("सब्ज़ी") || text.contains("सब्जी") ||
-                text.contains("दूध") || text.contains("भूख") || text.contains("khana") ||
-                text.contains("bhojan") || text.contains("food") || text.contains("eat") ->
-                OfflineVoiceCommand.ENCOURAGE_FOOD
-            text.contains("हँस") || text.contains("हंस") || text.contains("hans") ||
-                text.contains("laugh") || text.contains("joke") ->
-                OfflineVoiceCommand.LAUGH
-            text.contains("आशीर्वाद") || text.contains("ashirwad") || text.contains("bless") ->
-                OfflineVoiceCommand.BLESSING
-            text.contains("सवाल") || text.contains("sawal") || text.contains("question") || text.contains("पूछो") ->
-                OfflineVoiceCommand.ASK_QUESTION
-            text.contains("कैमरा") || text.contains("camera") || text.contains("देखो") ->
-                OfflineVoiceCommand.ENABLE_CAMERA
+            text.contains("अबाउट") || text.contains("about") -> OfflineVoiceCommand.OPEN_ABOUT
+            text.contains("सेटिंग") || text.contains("setting") -> OfflineVoiceCommand.OPEN_SETTINGS
+            text.contains("नाच") || text.contains("भजन") -> OfflineVoiceCommand.DANCE
+            text.contains("पहेली") || text.contains("क्विज़") -> OfflineVoiceCommand.START_QUIZ_OR_RIDDLE
+            text.contains("कहानी") -> OfflineVoiceCommand.PLAY_RANDOM_STORY
             else -> OfflineVoiceCommand.UNKNOWN_CHAT
         }
     }
 }
 
 object OfflineChatResponder {
-    private val playfulFollowUps = listOf(
-        "अरे वाह! यह सुनकर मुझे बहुत मज़ा आया। अब बताओ, एक प्यारी कहानी सुनें या भजन पर नाचें?",
-        "हा हा, तुम तो बहुत समझदार हो! अच्छा, आज तुमने खेल में सबसे ज़्यादा क्या मज़ा किया?",
-        "कितनी अच्छी बात कही दोस्त! चलो 1-2-3 गिनें या कोई मज़ेदार सवाल पूछूँ?",
-        "मुझे तुमसे बात करके बहुत अच्छा लग रहा है! चलो हाथ हिलाओ और मुस्कुराओ!",
-    )
-
-    fun reply(spoken: String, userName: String = ""): String {
-        val text = spoken.lowercase().trim()
-        val callName = if (userName.isBlank()) "दोस्त" else userName
-        return when {
-            text.contains("नमस्ते") || text.contains("राम राम") || text.contains("जय श्री राम") ||
-                text.contains("हेलो") || text.contains("hello") || text.contains("hi") ||
-                text.contains("प्रणाम") ->
-                "जय श्री राम $callName! मैं रामलला तुम्हारा प्यारा दोस्त — बताओ आज क्या मस्ती करनी है?"
-
-            text.contains("कैसे हो") || text.contains("क्या हाल") || text.contains("how are you") ->
-                "मैं तो बिल्कुल खुश और मस्त हूँ $callName! तुम बताओ, आज खूब हँसे और खेले कि नहीं?"
-
-            text.contains("तुम्हारा नाम") || text.contains("कौन हो") ->
-                "मैं हूँ रामलला, तुम्हारा प्यारा दोस्त! और मुझे तुम्हारे साथ खेलना और कहानियाँ सुनना बहुत पसंद है!"
-
-            text.contains("मेरा नाम") || text.contains("my name") ->
-                "अरे वाह, कितना प्यारा नाम है तुम्हारा! तुम मेरे सबसे अच्छे दोस्त हो!"
-
-            text.contains("क्या कर") ->
-                "मैं तो तुम्हारे साथ गपशप कर रहा हूँ $callName! चाहो तो बोलो 'कहानी सुनाओ' या 'रामजी नाचो'!"
-
-            text.contains("गिनती") || text.contains("1 2 3") || text.contains("एक दो तीन") ||
-                text.contains("count") ->
-                "चलो साथ बोलो — एक, दो, तीन, चार, पाँच, छह, सात, आठ, नौ, दस! शाबाश, बहुत बढ़िया!"
-
-            text.contains("मम्मी") || text.contains("mom") || text.contains("पापा") ||
-                text.contains("मम्मा") || text.contains("papa") ->
-                "मम्मी-पापा सबसे प्यारे होते हैं! आज उनकी बात मानकर प्यारी सी झप्पी और नमस्ते ज़रूर करना!"
-
-            text.contains("पढ़ाई") || text.contains("स्कूल") || text.contains("होमवर्क") ->
-                "शाबाश $callName! थोड़ी पढ़ाई और ढेर सारी मस्ती — दोनों साथ करने से दिमाग़ तेज़ होता है!"
-
-            text.contains("खिलौना") || text.contains("खेल") || text.contains("बैट") ||
-                text.contains("गेंद") || text.contains("गुड़िया") ->
-                "अरे वाह! मुझे भी खिलौने बहुत अच्छे लगते हैं — खेल खत्म करके खिलौने वापस सही जगह ज़रूर रखना!"
-
-            text.contains("अच्छे") || text.contains("प्यारे") || text.contains("दोस्त") ||
-                text.contains("बढ़िया") || text.contains("love") ->
-                "तुम भी बहुत प्यारे और अच्छे बच्चे हो $callName! चलो एक साथ खिलखिलाकर हँसते हैं!"
-
-            else -> playfulFollowUps[kotlin.math.abs(text.hashCode()) % playfulFollowUps.size]
+    fun processTurn(spoken: String, userName: String = ""): BrainTurnOutcome {
+        if (RustCoreBridge.isNativeLoaded) {
+            if (userName.isNotBlank()) {
+                RustCoreBridge.nativeBrainSetChildName(userName)
+            }
+            val raw = RustCoreBridge.nativeBrainProcessTurn(spoken)
+            return RustCoreBridge.parseBrainPacket(raw)
         }
+        return BrainTurnOutcome(
+            moodCode = 2,
+            awardedStar = false,
+            triggerDance = false,
+            triggerStory = false,
+            totalStars = 0,
+            extractedName = "",
+            replyHindi = "जय श्री राम दोस्त! चलो कोई पहेली खेलें या कहानी सुनें!",
+        )
     }
+
+    fun reply(spoken: String, userName: String = ""): String =
+        processTurn(spoken, userName).replyHindi
 }
 
 /**
- * Offline / fallback Hindi SpeechRecognizer loop allowing completely hands-free voice control
- * of stories, settings, about tab, and play modes even when Gemini Live isn't active.
+ * Hands-free Android SpeechRecognizer loop that routes recognized Hindi speech
+ * directly into the Rust NLU + Companion Brain engine.
  */
 class OfflineSpeechListener(context: Context) {
 

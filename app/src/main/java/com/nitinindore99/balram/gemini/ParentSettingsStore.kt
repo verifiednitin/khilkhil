@@ -4,12 +4,13 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.nitinindore99.balram.BuildConfig
 import com.nitinindore99.balram.config.RamjiAppConfig
+import com.nitinindore99.balram.rust.RustCoreBridge
 import org.json.JSONArray
 import java.time.LocalDate
 import kotlin.random.Random
 
 /**
- * Pure-Kotlin state snapshot for Ramji v2.0 persisted settings & migration logic.
+ * Persisted settings & companion reward state snapshot for Ramji v3.0 (backed by Rust logic).
  */
 data class RamjiSettingsSnapshot(
     val userName: String = "",
@@ -19,6 +20,7 @@ data class RamjiSettingsSnapshot(
     val selectedVoice: String = RamjiAppConfig.DEFAULT_VOICE,
     val selectedModel: String = RamjiAppConfig.DEFAULT_GEMINI_MODEL,
     val customQuestions: List<String> = emptyList(),
+    val earnedStars: Int = 0,
 )
 
 data class MathGateChallenge(
@@ -91,7 +93,23 @@ class ParentSettingsStore(context: Context) {
     fun getUserName(): String = prefs.getString(KEY_USER_NAME, "").orEmpty().trim()
 
     fun saveUserName(name: String) {
-        prefs.edit().putString(KEY_USER_NAME, name.trim()).apply()
+        val clean = name.trim()
+        prefs.edit().putString(KEY_USER_NAME, clean).apply()
+        if (RustCoreBridge.isNativeLoaded) {
+            RustCoreBridge.nativeBrainSetChildName(clean)
+        }
+    }
+
+    fun getEarnedStars(): Int = prefs.getInt(KEY_EARNED_STARS, 0).coerceAtLeast(0)
+
+    fun saveEarnedStars(stars: Int) {
+        prefs.edit().putInt(KEY_EARNED_STARS, stars.coerceAtLeast(0)).apply()
+    }
+
+    fun addRewardStar(): Int {
+        val updated = getEarnedStars() + 1
+        saveEarnedStars(updated)
+        return updated
     }
 
     fun getVoiceSpeed(): Float {
@@ -175,7 +193,19 @@ class ParentSettingsStore(context: Context) {
     }
 
     fun recordGateFailedAttempt(nowMs: Long = System.currentTimeMillis()): Int {
-        val nextFailures = prefs.getInt(KEY_GATE_WRONG_COUNT, 0) + 1
+        val curWrong = prefs.getInt(KEY_GATE_WRONG_COUNT, 0)
+        if (RustCoreBridge.isNativeLoaded) {
+            val step = RustCoreBridge.nativeComputeLockoutStep(curWrong, nowMs)
+            val nextWrong = step.getOrElse(0) { curWrong + 1 }
+            val lockoutSec = step.getOrElse(1) { 0 }
+            val until = if (lockoutSec > 0) nowMs + lockoutSec * 1000L else 0L
+            prefs.edit()
+                .putInt(KEY_GATE_WRONG_COUNT, nextWrong)
+                .putLong(KEY_GATE_LOCKOUT_UNTIL_MS, until)
+                .apply()
+            return lockoutSec
+        }
+        val nextFailures = curWrong + 1
         return if (nextFailures >= RamjiAppConfig.MAX_MATH_GATE_ATTEMPTS) {
             val until = nowMs + RamjiAppConfig.MATH_GATE_LOCKOUT_SECONDS * 1000L
             prefs.edit()
@@ -204,6 +234,7 @@ class ParentSettingsStore(context: Context) {
         selectedVoice = getSelectedVoice(),
         selectedModel = getSelectedModel(),
         customQuestions = getCustomQuestions(),
+        earnedStars = getEarnedStars(),
     )
 
     companion object {
@@ -213,6 +244,7 @@ class ParentSettingsStore(context: Context) {
         private const val KEY_VOICE = "gemini_voice"
         private const val KEY_MODEL = "gemini_model"
         private const val KEY_USER_NAME = "user_name"
+        private const val KEY_EARNED_STARS = "earned_stars"
         private const val KEY_VOICE_SPEED = "voice_speed"
         private const val KEY_MUSIC_ENABLED = "devotional_music_enabled"
         private const val KEY_DAILY_LIMIT_MIN = "daily_limit_minutes"
@@ -225,17 +257,25 @@ class ParentSettingsStore(context: Context) {
         fun currentDayKey(): String = LocalDate.now().toString()
 
         fun generateMultiplicationChallenge(random: Random = Random.Default): MathGateChallenge {
-            val a = random.nextInt(2, 11) // 2..10 (strictly tables <= 10)
-            val b = random.nextInt(2, 6)  // 2..5 (simple mental math for parents)
+            if (RustCoreBridge.isNativeLoaded) {
+                val pair = RustCoreBridge.nativeGenerateMathChallenge()
+                if (pair.size >= 2) {
+                    return MathGateChallenge(a = pair[0], b = pair[1])
+                }
+            }
+            val a = random.nextInt(2, 11)
+            val b = random.nextInt(2, 6)
             return MathGateChallenge(a = a, b = b)
         }
 
         fun verifyMultiplicationChallenge(a: Int, b: Int, userAnswer: String): Boolean {
+            if (RustCoreBridge.isNativeLoaded) {
+                return RustCoreBridge.nativeVerifyMathChallenge(a, b, userAnswer)
+            }
             val parsed = userAnswer.trim().toIntOrNull() ?: return false
             return parsed == a * b
         }
 
-        /** Legacy addition validator preserved for backwards compatibility with v1 tests. */
         fun verifyParentChallenge(a: Int, b: Int, userAnswer: String): Boolean {
             val parsed = userAnswer.trim().toIntOrNull() ?: return false
             return parsed == a + b
@@ -260,9 +300,6 @@ class ParentSettingsStore(context: Context) {
             }.toString()
         }
 
-        /**
-         * Preserves v1 API key and voice while upgrading persisted data schema cleanly to v2.
-         */
         internal fun migrateIfNeeded(prefs: SharedPreferences) {
             val currentVersion = prefs.getInt(KEY_SCHEMA_VERSION, 1)
             if (currentVersion >= RamjiAppConfig.SETTINGS_SCHEMA_VERSION) {
