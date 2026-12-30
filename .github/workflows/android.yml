@@ -7,6 +7,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -56,14 +59,33 @@ jobs:
             printf 'storeFile=%s/release-keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
               "$GITHUB_WORKSPACE" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
             ./gradlew assembleRelease --no-daemon
+            VERSION_NAME=$(grep '^VERSION_NAME=' version.properties | cut -d= -f2 | tr -d '\r')
+            cp app/build/outputs/apk/release/app-release.apk "Ramji-v${VERSION_NAME}-release.apk"
+            echo "apk_file=Ramji-v${VERSION_NAME}-release.apk" >> "$GITHUB_OUTPUT"
+            echo "tag=v${VERSION_NAME}" >> "$GITHUB_OUTPUT"
             echo "built=true" >> "$GITHUB_OUTPUT"
           else
             echo "built=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Upload Signed Release APK
+      - name: Upload Signed Release APK Artifact
         if: steps.release_apk.outputs.built == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ramji-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: ${{ steps.release_apk.outputs.apk_file }}
+
+      - name: Publish Signed Release APK to GitHub Releases
+        if: github.ref == 'refs/heads/main' && steps.release_apk.outputs.built == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release_apk.outputs.tag }}
+          APK_FILE: ${{ steps.release_apk.outputs.apk_file }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_FILE" --clobber
+          else
+            gh release create "$TAG" "$APK_FILE" \
+              --title "Ramji $TAG (Signed Update APK)" \
+              --notes "Uniformly signed Ramji release APK built via CI ($TAG). Direct one-tap install & in-place updates."
+          fi
