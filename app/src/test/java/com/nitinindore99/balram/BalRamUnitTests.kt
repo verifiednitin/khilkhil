@@ -536,6 +536,18 @@ class BalRamUnitTests {
             com.nitinindore99.balram.audio.OfflineVoiceCommand.OPEN_SETTINGS,
             com.nitinindore99.balram.audio.VoiceCommandRouter.classifyOfflineHindiCommand("सेटिंग खोलो"),
         )
+        assertEquals(
+            com.nitinindore99.balram.audio.OfflineVoiceCommand.OPEN_SETTINGS,
+            com.nitinindore99.balram.audio.VoiceCommandRouter.classifyOfflineHindiCommand("Open settings"),
+        )
+        assertEquals(
+            com.nitinindore99.balram.audio.OfflineVoiceCommand.ENABLE_CAMERA,
+            com.nitinindore99.balram.audio.VoiceCommandRouter.classifyOfflineHindiCommand("ओपन बैक कैमरा"),
+        )
+        assertEquals(
+            com.nitinindore99.balram.audio.OfflineVoiceCommand.ENABLE_CAMERA,
+            com.nitinindore99.balram.audio.VoiceCommandRouter.classifyOfflineHindiCommand("open back camera"),
+        )
 
         // Rust CompanionBrain learns child name & awards stars for quiz + habit
         val nameTurn = com.nitinindore99.balram.audio.OfflineChatResponder.processTurn("मेरा नाम अनन्या है")

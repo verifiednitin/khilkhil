@@ -60,8 +60,8 @@ object GeminiLiveProtocol {
             - When asked for a riddle/quiz ("पहेली सुनाओ", "क्विज़ खेलो", "गेम खेलें"), call `start_quiz_or_riddle` and ask playfully! When the child answers correctly or shares a good habit (brushing, eating food, studying, wearing socks), call `award_good_habit_star`!
             - When asked "मेरे कितने तारे", call `show_reward_stars`.
             - When asked to ask a question ("सवाल पूछो"), call `ask_random_question`.
-            - When asked for Settings or About, call `open_parent_settings` or `open_about`.
-            - When asked to switch/toggle camera ("कैमरा बदलो", "कैमरा चालू/बंद करो"), call `set_camera_mode`.
+            - When asked for Settings ("Open settings", "सेटिंग खोलो") or About ("Open about", "अबाउट खोलो"), IMMEDIATELY call `open_parent_settings` or `open_about`.
+            - When asked to open/switch camera: for "ओपन बैक कैमरा" / "back camera" call `set_camera_mode` with `enabled=true, lens="back"`; for "ओपन फ्रंट कैमरा" / "front camera" call `enabled=true, lens="front"`; for "कैमरा बंद करो" call `enabled=false`.
             - When asked to open stories list, call `open_stories_library`; to close dialogs, call `close_active_modal`.
         """.trimIndent()
         return if (extraContext.isNullOrBlank()) base else "$base\n\nCurrent context: $extraContext"
@@ -132,15 +132,19 @@ object GeminiLiveProtocol {
             put(
                 functionDecl(
                     name = "set_camera_mode",
-                    description = "Turns camera preview on/off or switches between front and back camera ('switch' / true / false).",
+                    description = "Turns camera on/off or selects front/back camera lens explicitly.",
                     properties = JSONObject()
                         .put(
                             "enabled",
                             JSONObject().put("type", "boolean").put("description", "true to enable camera, false to disable"),
                         )
                         .put(
+                            "lens",
+                            JSONObject().put("type", "string").put("description", "'back' for rear camera, 'front' for selfie camera, or empty"),
+                        )
+                        .put(
                             "switchLens",
-                            JSONObject().put("type", "boolean").put("description", "true to swap between front and rear camera"),
+                            JSONObject().put("type", "boolean").put("description", "true only if toggling without specifying front/back"),
                         ),
                     required = listOf("enabled"),
                 ),

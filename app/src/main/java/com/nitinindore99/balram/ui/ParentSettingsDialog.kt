@@ -1,6 +1,10 @@
 package com.nitinindore99.balram.ui
 
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,21 +16,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -53,18 +62,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import com.nitinindore99.balram.BuildConfig
 import com.nitinindore99.balram.R
 import com.nitinindore99.balram.config.RamjiAppConfig
 import com.nitinindore99.balram.gemini.ParentSettingsStore
+import com.nitinindore99.balram.rust.RustCoreBridge
 import kotlinx.coroutines.delay
+import java.io.File
+
+private const val GEMINI_API_KEY_URL = "https://aistudio.google.com/apikey"
+private const val DEVELOPER_GITHUB_URL = "https://github.com/nitinindore99"
 
 private val VOICE_HINTS = mapOf(
     "Fola" to "Fola (खुशमिज़ाज)",
@@ -76,9 +94,10 @@ private val VOICE_HINTS = mapOf(
 )
 
 /**
- * Math-gated Settings screen requiring dynamic multiplication check (3 wrong attempts -> 30s lockout).
- * Manages custom Hindi questions (add/edit/delete), user name, voice speed, devotional music,
- * daily screen limit, Gemini model/key/voice, Android Screen Pinning guide, and app version.
+ * Voice-accessible Settings screen ("Open settings" / "सेटिंग खोलो").
+ * Opens the Settings UI directly with Share APK button, clickable Gemini API Key hyperlink,
+ * interactive Hindi/English App Guide, Developer Details (Nithin Rajput / GitHub),
+ * and an optional multiplication-table (<= 10) Parent Lock button.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -87,11 +106,15 @@ fun ParentSettingsDialog(
     onDismiss: () -> Unit,
     onSaved: (String) -> Unit,
 ) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+
     var challenge by remember { mutableStateOf(ParentSettingsStore.generateMultiplicationChallenge()) }
-    var unlocked by remember { mutableStateOf(false) }
+    var gateLocked by remember { mutableStateOf(false) }
     var challengeInput by remember { mutableStateOf("") }
     var challengeError by remember { mutableStateOf(false) }
     var lockoutRemainingSec by remember { mutableIntStateOf(store.getGateLockoutRemainingSeconds()) }
+    var showGuideExpanded by remember { mutableStateOf(true) }
 
     LaunchedEffect(lockoutRemainingSec) {
         if (lockoutRemainingSec > 0) {
@@ -139,16 +162,34 @@ fun ParentSettingsDialog(
             )
         },
         title = {
-            Text(
-                text = stringResource(
-                    if (unlocked) R.string.parent_settings_title else R.string.parent_gate_title,
-                ),
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF4A2511),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(
+                        if (!gateLocked) R.string.parent_settings_title else R.string.parent_gate_title,
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF4A2511),
+                )
+                if (!gateLocked) {
+                    TextButton(
+                        onClick = {
+                            challenge = ParentSettingsStore.generateMultiplicationChallenge()
+                            challengeInput = ""
+                            challengeError = false
+                            gateLocked = true
+                        },
+                    ) {
+                        Text("Math Lock", fontSize = 12.sp, color = Color(0xFF9A3412))
+                    }
+                }
+            }
         },
         text = {
-            if (!unlocked) {
+            if (gateLocked) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = stringResource(R.string.parent_gate_prompt, challenge.a, challenge.b),
@@ -188,11 +229,166 @@ fun ParentSettingsDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 440.dp)
+                        .heightIn(max = 460.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    // User Name
+                    // 1. Gemini API Key + Direct Hyperlink to Get API Key
+                    OutlinedTextField(
+                        value = apiKeyInput,
+                        onValueChange = { apiKeyInput = it },
+                        label = { Text(stringResource(R.string.gemini_key_label)) },
+                        placeholder = { Text(stringResource(R.string.gemini_key_hint)) },
+                        singleLine = true,
+                        visualTransformation = if (showKey) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { showKey = !showKey }) {
+                                Icon(
+                                    imageVector = if (showKey) {
+                                        Icons.Rounded.VisibilityOff
+                                    } else {
+                                        Icons.Rounded.Visibility
+                                    },
+                                    contentDescription = null,
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFFFEFCA),
+                        border = BorderStroke(1.dp, Color(0xFFE7C16B)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                runCatching { uriHandler.openUri(GEMINI_API_KEY_URL) }
+                            },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.get_gemini_key_cta),
+                                    color = Color(0xFFB45309),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                )
+                                Text(
+                                    text = GEMINI_API_KEY_URL,
+                                    color = Color(0xFF1D4ED8),
+                                    textDecoration = TextDecoration.Underline,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.OpenInNew,
+                                contentDescription = null,
+                                tint = Color(0xFF1D4ED8),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilledTonalButton(
+                            onClick = { shareInstalledApk(context) },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = Color(0xFFFFE082),
+                                contentColor = Color(0xFF4A2105),
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.btn_share_apk),
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                store.clearGeminiApiKey()
+                                apiKeyInput = store.getGeminiApiKey()
+                            },
+                        ) {
+                            Text(stringResource(R.string.btn_clear))
+                        }
+                    }
+
+                    // 2. App Guide (Voice Commands & Usage)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFFFF3D6),
+                        border = BorderStroke(1.dp, Color(0xFFE7C16B)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showGuideExpanded = !showGuideExpanded },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                                        contentDescription = null,
+                                        tint = Color(0xFFC65102),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.app_guide_title),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF4A2506),
+                                        fontSize = 14.sp,
+                                    )
+                                }
+                                Text(
+                                    text = if (showGuideExpanded) "▲" else "▼",
+                                    color = Color(0xFF8C5828),
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            if (showGuideExpanded) {
+                                Text(
+                                    text = stringResource(R.string.app_guide_body),
+                                    color = Color(0xFF5D3A1A),
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp,
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = Color(0xFFE7C16B))
+
+                    // 3. User Name & Speech Config
                     OutlinedTextField(
                         value = userNameInput,
                         onValueChange = { userNameInput = it },
@@ -202,7 +398,6 @@ fun ParentSettingsDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    // Voice Speed
                     Column {
                         Text(
                             text = stringResource(R.string.voice_speed_label, voiceSpeed),
@@ -221,7 +416,6 @@ fun ParentSettingsDialog(
                         )
                     }
 
-                    // Devotional Music Toggle
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -239,7 +433,6 @@ fun ParentSettingsDialog(
                         )
                     }
 
-                    // Daily Time Limit
                     Text(
                         text = "${stringResource(R.string.daily_limit_label)} (${stringResource(R.string.daily_usage_today, usedMinutesToday)})",
                         style = MaterialTheme.typography.labelLarge,
@@ -273,7 +466,7 @@ fun ParentSettingsDialog(
 
                     HorizontalDivider(color = Color(0xFFE7C16B))
 
-                    // Custom Questions Manager (Add, Edit, Delete)
+                    // Custom Questions Manager
                     Text(
                         text = stringResource(R.string.custom_questions_label, questionList.size),
                         style = MaterialTheme.typography.labelLarge,
@@ -396,47 +589,6 @@ fun ParentSettingsDialog(
 
                     HorizontalDivider(color = Color(0xFFE7C16B))
 
-                    // Gemini API Key & Model Config
-                    OutlinedTextField(
-                        value = apiKeyInput,
-                        onValueChange = { apiKeyInput = it },
-                        label = { Text(stringResource(R.string.gemini_key_label)) },
-                        placeholder = { Text(stringResource(R.string.gemini_key_hint)) },
-                        singleLine = true,
-                        visualTransformation = if (showKey) {
-                            VisualTransformation.None
-                        } else {
-                            PasswordVisualTransformation()
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { showKey = !showKey }) {
-                                Icon(
-                                    imageVector = if (showKey) {
-                                        Icons.Rounded.VisibilityOff
-                                    } else {
-                                        Icons.Rounded.Visibility
-                                    },
-                                    contentDescription = null,
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                store.clearGeminiApiKey()
-                                apiKeyInput = store.getGeminiApiKey()
-                            },
-                        ) {
-                            Text(stringResource(R.string.btn_clear))
-                        }
-                    }
-
                     Text(
                         text = stringResource(R.string.model_choice_label),
                         style = MaterialTheme.typography.labelLarge,
@@ -510,7 +662,7 @@ fun ParentSettingsDialog(
                         }
                     }
 
-                    // About / Developer Info Card inside Settings
+                    // 4. Developer Details Card inside Settings (Name + Clickable GitHub URL + Email + Engine)
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
@@ -533,12 +685,16 @@ fun ParentSettingsDialog(
                                 text = stringResource(R.string.about_developer_name_line),
                                 color = Color(0xFF5D3A1A),
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                text = stringResource(R.string.about_developer_github_line),
-                                color = Color(0xFF5D3A1A),
+                                text = "GitHub - $DEVELOPER_GITHUB_URL",
+                                color = Color(0xFF1D4ED8),
+                                textDecoration = TextDecoration.Underline,
                                 fontSize = 13.sp,
+                                modifier = Modifier.clickable {
+                                    runCatching { uriHandler.openUri(DEVELOPER_GITHUB_URL) }
+                                },
                             )
                             Text(
                                 text = stringResource(R.string.about_developer_mail_line),
@@ -547,7 +703,7 @@ fun ParentSettingsDialog(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                                text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • ${if (RustCoreBridge.isNativeLoaded) "Rust Core" else "Kotlin"}",
                                 color = Color(0xFF8C5828),
                                 fontSize = 11.sp,
                             )
@@ -557,7 +713,7 @@ fun ParentSettingsDialog(
             }
         },
         confirmButton = {
-            if (!unlocked) {
+            if (gateLocked) {
                 Button(
                     enabled = lockoutRemainingSec == 0,
                     onClick = {
@@ -568,7 +724,7 @@ fun ParentSettingsDialog(
                             )
                         ) {
                             store.clearGateFailures()
-                            unlocked = true
+                            gateLocked = false
                             challengeError = false
                         } else {
                             challengeError = true
@@ -621,4 +777,38 @@ fun ParentSettingsDialog(
             }
         },
     )
+}
+
+private fun shareInstalledApk(context: Context) {
+    try {
+        val srcApk = File(context.applicationInfo.sourceDir)
+        val shareDir = File(context.cacheDir, "shared_apk").apply { mkdirs() }
+        val dstApk = File(shareDir, "Ramji-v${BuildConfig.VERSION_NAME}.apk")
+        srcApk.copyTo(dstApk, overwrite = true)
+
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            dstApk,
+        )
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/vnd.android.package-archive"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "Ramji v${BuildConfig.VERSION_NAME} App APK")
+            putExtra(
+                Intent.EXTRA_TEXT,
+                "Ramji 3D Interactive App APK (by Nithin Rajput • https://github.com/nitinindore99)",
+            )
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(shareIntent, "Share Ramji APK")
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
+    } catch (e: Exception) {
+        Toast.makeText(
+            context,
+            "Unable to share APK: ${e.localizedMessage ?: "error"}",
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
 }

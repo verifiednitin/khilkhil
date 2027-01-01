@@ -63,6 +63,10 @@
     <string name="screen_pinning_steps">To lock user inside Ramji: Open phone Settings > Security > App Pinning (turn ON), open Recent Apps, tap the Ramji icon above the preview and choose Pin.</string>
     <string name="gemini_key_label">Gemini API Key</string>
     <string name="gemini_key_hint">Paste your Gemini API key (saved locally on device)</string>
+    <string name="get_gemini_key_cta">Get free Gemini API Key (Google AI Studio)</string>
+    <string name="btn_share_apk">Share APK</string>
+    <string name="app_guide_title">App Guide &amp; Voice Commands</string>
+    <string name="app_guide_body">1. Live AI Chat: Add your Gemini API key above (stored only on this phone — never bundled in APK).\n2. Voice Controls (Zero-button Home):\n • “कहानी सुनाओ” / “सभी कहानियाँ दिखाओ” — Stories\n • “भजन सुनाओ” / “नाचो” — Bhajan Singing &amp; Dance\n • “पहेली सुनाओ” / “क्विज़ खेलो” — Riddles &amp; Divine Stars\n • “मेरे कितने तारे” — Check earned stars\n • “ओपन बैक कैमरा” / “ओपन फ्रंट कैमरा” / “कैमरा बंद करो” — Switch or hide camera\n • “Open settings” / “सेटिंग खोलो” — Open Settings\n • “अबाउट खोलो” / “बंद करो” — Open About / Close popup</string>
     <string name="voice_choice_label">Ramji Voice</string>
     <string name="btn_save">Save</string>
     <string name="btn_clear">Clear</string>

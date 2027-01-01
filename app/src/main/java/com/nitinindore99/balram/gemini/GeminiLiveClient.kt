@@ -191,9 +191,13 @@ class GeminiLiveClient(
                     _voiceEnergy.value = rms
                 }
                 is GeminiLiveProtocol.ServerEvent.InputTranscript -> {
-                    if (_state.value != ConnectionState.SPEAKING && !audioPipeline.isSpeakerBusy()) {
-                        _lastActivityAtMs.value = System.currentTimeMillis()
-                        _userTranscript.value = ev.text
+                    _lastActivityAtMs.value = System.currentTimeMillis()
+                    val chunk = ev.text
+                    val prev = _userTranscript.value
+                    _userTranscript.value = when {
+                        prev.isBlank() || prev.length > 180 -> chunk.trimStart()
+                        chunk.isBlank() -> prev
+                        else -> (prev + chunk).trimStart()
                     }
                 }
                 is GeminiLiveProtocol.ServerEvent.OutputTranscript -> {
@@ -218,6 +222,7 @@ class GeminiLiveClient(
                             kotlinx.coroutines.delay(35L)
                         }
                         _voiceEnergy.value = 0f
+                        _userTranscript.value = ""
                         _lastActivityAtMs.value = System.currentTimeMillis()
                         if (_state.value == ConnectionState.SPEAKING) {
                             _state.value = ConnectionState.LISTENING

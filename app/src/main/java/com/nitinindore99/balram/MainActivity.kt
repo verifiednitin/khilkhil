@@ -225,6 +225,7 @@ private fun RamjiApp(activity: MainActivity) {
     var offlineRetryTick by remember { mutableIntStateOf(0) }
 
     var lastToolHandledAtMs by remember { mutableLongStateOf(0L) }
+    var lastCameraToggleAtMs by remember { mutableLongStateOf(0L) }
     var lastHandledTranscript by remember { mutableStateOf("") }
 
     val liveState by geminiClient.state.collectAsState()
@@ -508,6 +509,77 @@ private fun RamjiApp(activity: MainActivity) {
         showParentSettings = true
     }
 
+    fun handleCameraVoiceOrToolCommand(
+        enabled: Boolean = true,
+        lens: String = "",
+        switchLens: Boolean = false,
+        spokenText: String = "",
+    ): String {
+        val now = System.currentTimeMillis()
+        val lower = spokenText.lowercase()
+        val explicitBack = lens.equals("back", ignoreCase = true) ||
+            lower.contains("बैक") || lower.contains("पीछे") || lower.contains("back") || lower.contains("rear")
+        val explicitFront = lens.equals("front", ignoreCase = true) ||
+            lower.contains("फ्रंट") || lower.contains("आगे") || lower.contains("front") || lower.contains("selfie")
+        val explicitOff = !enabled || lower.contains("बंद") || lower.contains("off") || lower.contains("band")
+        val explicitSwitch = switchLens || lower.contains("बदल") || lower.contains("switch") || lower.contains("flip")
+
+        return when {
+            explicitOff -> {
+                cameraActive = false
+                "Camera disabled."
+            }
+            explicitBack -> {
+                if (!camGranted) {
+                    showPermissionDialog = true
+                    "Requesting camera permission."
+                } else {
+                    cameraActive = true
+                    cameraLensFacing = CameraSelector.LENS_FACING_BACK
+                    lastCameraToggleAtMs = now
+                    "Back camera enabled."
+                }
+            }
+            explicitFront -> {
+                if (!camGranted) {
+                    showPermissionDialog = true
+                    "Requesting camera permission."
+                } else {
+                    cameraActive = true
+                    cameraLensFacing = CameraSelector.LENS_FACING_FRONT
+                    lastCameraToggleAtMs = now
+                    "Front camera enabled."
+                }
+            }
+            explicitSwitch -> {
+                if (!camGranted) {
+                    showPermissionDialog = true
+                    "Requesting camera permission."
+                } else {
+                    if (now - lastCameraToggleAtMs >= 3_500L) {
+                        cameraActive = true
+                        cameraLensFacing = if (cameraLensFacing == CameraSelector.LENS_FACING_FRONT) {
+                            CameraSelector.LENS_FACING_BACK
+                        } else {
+                            CameraSelector.LENS_FACING_FRONT
+                        }
+                        lastCameraToggleAtMs = now
+                    }
+                    "Camera switched cleanly."
+                }
+            }
+            else -> {
+                if (!camGranted) {
+                    showPermissionDialog = true
+                    "Requesting camera permission."
+                } else {
+                    cameraActive = true
+                    "Camera enabled."
+                }
+            }
+        }
+    }
+
     fun startOrRefreshLiveSession(customOpeningPrompt: String? = null) {
         val key = settingsStore.getGeminiApiKey()
         if (key.isBlank() || !micGranted || !isOnline || dailyLimitReached) return
@@ -715,23 +787,15 @@ private fun RamjiApp(activity: MainActivity) {
                     geminiClient.sendToolResponse(call.id, call.name, "Acknowledged.")
                 }
                 "set_camera_mode" -> {
+                    val lens = call.args["lens"].orEmpty()
                     val switchLens = call.args["switchLens"] == "true"
                     val enabled = call.args["enabled"] != "false"
-                    if ((enabled || switchLens) && !camGranted) {
-                        showPermissionDialog = true
-                        geminiClient.sendToolResponse(call.id, call.name, "Requesting camera permission.")
-                    } else if (switchLens) {
-                        cameraActive = true
-                        cameraLensFacing = if (cameraLensFacing == CameraSelector.LENS_FACING_FRONT) {
-                            CameraSelector.LENS_FACING_BACK
-                        } else {
-                            CameraSelector.LENS_FACING_FRONT
-                        }
-                        geminiClient.sendToolResponse(call.id, call.name, "Switched camera lens.")
-                    } else {
-                        cameraActive = enabled
-                        geminiClient.sendToolResponse(call.id, call.name, "Camera enabled=$enabled")
-                    }
+                    val resultMsg = handleCameraVoiceOrToolCommand(
+                        enabled = enabled,
+                        lens = lens,
+                        switchLens = switchLens,
+                    )
+                    geminiClient.sendToolResponse(call.id, call.name, resultMsg)
                 }
                 "ask_random_question" -> {
                     askNextConfiguredQuestion()
@@ -771,16 +835,27 @@ private fun RamjiApp(activity: MainActivity) {
         }
     }
 
-    // Strict input moderation & voice backup routing on Gemini transcript (never on self-echo)
+    // Strict input moderation & voice backup routing on Gemini transcript (never drops UI/Camera commands)
     LaunchedEffect(userTranscript) {
         val text = userTranscript.trim()
         if (text.isBlank() || text == lastHandledTranscript) return@LaunchedEffect
 
         val now = System.currentTimeMillis()
-        if (liveState == GeminiLiveClient.ConnectionState.SPEAKING ||
-            ttsSpeaking ||
-            isDancing ||
-            (now - lastOwnAudioEndedAtMs) < 320L
+        val intent = VoiceCommandRouter.classifyOfflineHindiCommand(text)
+        val isPriorityNavCommand = intent in setOf(
+            OfflineVoiceCommand.OPEN_SETTINGS,
+            OfflineVoiceCommand.OPEN_ABOUT,
+            OfflineVoiceCommand.OPEN_STORIES,
+            OfflineVoiceCommand.ENABLE_CAMERA,
+            OfflineVoiceCommand.CLOSE_PANEL,
+        )
+
+        if (!isPriorityNavCommand && (
+                liveState == GeminiLiveClient.ConnectionState.SPEAKING ||
+                    ttsSpeaking ||
+                    isDancing ||
+                    (now - lastOwnAudioEndedAtMs) < 320L
+                )
         ) {
             return@LaunchedEffect
         }
@@ -794,9 +869,9 @@ private fun RamjiApp(activity: MainActivity) {
             return@LaunchedEffect
         }
 
-        if (now - lastToolHandledAtMs < 2000L) return@LaunchedEffect
+        if (!isPriorityNavCommand && (now - lastToolHandledAtMs < 2000L)) return@LaunchedEffect
 
-        when (VoiceCommandRouter.classifyOfflineHindiCommand(text)) {
+        when (intent) {
             OfflineVoiceCommand.DANCE -> startDevotionalDance()
             OfflineVoiceCommand.START_QUIZ_OR_RIDDLE -> startVoiceQuizOrRiddle()
             OfflineVoiceCommand.GOOD_HABIT_CHECK -> triggerStarReward()
@@ -805,23 +880,7 @@ private fun RamjiApp(activity: MainActivity) {
             OfflineVoiceCommand.OPEN_SETTINGS -> openParentSettingsByVoice()
             OfflineVoiceCommand.OPEN_STORIES -> openStoriesLibraryByVoice()
             OfflineVoiceCommand.ENABLE_CAMERA -> {
-                val lower = text.lowercase()
-                when {
-                    lower.contains("बंद") || lower.contains("off") -> cameraActive = false
-                    lower.contains("बदल") || lower.contains("switch") || lower.contains("flip") -> {
-                        if (camGranted) {
-                            cameraActive = true
-                            cameraLensFacing = if (cameraLensFacing == CameraSelector.LENS_FACING_FRONT) {
-                                CameraSelector.LENS_FACING_BACK
-                            } else {
-                                CameraSelector.LENS_FACING_FRONT
-                            }
-                        } else {
-                            showPermissionDialog = true
-                        }
-                    }
-                    else -> if (camGranted) cameraActive = true else showPermissionDialog = true
-                }
+                handleCameraVoiceOrToolCommand(spokenText = text)
             }
             OfflineVoiceCommand.ENCOURAGE_FOOD -> {
                 transientMood = LordRamRenderer.Mood.BLESSING
@@ -929,32 +988,10 @@ private fun RamjiApp(activity: MainActivity) {
                         )
                         OfflineVoiceCommand.ASK_QUESTION -> askNextConfiguredQuestion()
                         OfflineVoiceCommand.ENABLE_CAMERA -> {
-                            val lower = spoken.lowercase()
-                            when {
-                                lower.contains("बंद") || lower.contains("off") -> cameraActive = false
-                                lower.contains("बदल") || lower.contains("switch") || lower.contains("flip") -> {
-                                    if (camGranted) {
-                                        cameraActive = true
-                                        cameraLensFacing = if (cameraLensFacing == CameraSelector.LENS_FACING_FRONT) {
-                                            CameraSelector.LENS_FACING_BACK
-                                        } else {
-                                            CameraSelector.LENS_FACING_FRONT
-                                        }
-                                    } else {
-                                        showPermissionDialog = true
-                                    }
-                                }
-                                else -> {
-                                    cameraActive = true
-                                    autoLiveEnabled = true
-                                    if (!camGranted) {
-                                        showPermissionDialog = true
-                                    } else if (!hasApiKey) {
-                                        showNeedKeyDialog = true
-                                    } else if (isOnline) {
-                                        startOrRefreshLiveSession()
-                                    }
-                                }
+                            handleCameraVoiceOrToolCommand(spokenText = spoken)
+                            if (cameraActive && camGranted && hasApiKey && isOnline) {
+                                autoLiveEnabled = true
+                                startOrRefreshLiveSession()
                             }
                         }
                         OfflineVoiceCommand.NEXT_PAGE -> {

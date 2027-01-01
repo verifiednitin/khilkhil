@@ -38,14 +38,24 @@ pub fn classify_hindi_command(spoken: &str) -> VoiceIntent {
     if contains_any(
         &text,
         &[
-            "सेटिंग", "setting", "api key", "आवाज़ बदल", "आवाज बदल",
+            "सेटिंग", "setting", "settings", "api key", "आवाज़ बदल", "आवाज बदल",
         ],
     ) {
         return VoiceIntent::OpenSettings;
     }
 
-    if contains_any(&text, &["वापस", "back", "बंद कर", "close", "बाहर आ"]) {
+    if contains_any(&text, &["वापस", "back home", "बंद कर", "close", "बाहर आ"]) {
         return VoiceIntent::ClosePanel;
+    }
+
+    if contains_any(
+        &text,
+        &[
+            "कैमरा", "camera", "बैक कैमरा", "फ्रंट कैमरा", "back camera", "front camera",
+            "rear camera", "selfie camera", "देखो",
+        ],
+    ) {
+        return VoiceIntent::EnableCamera;
     }
 
     if contains_any(
@@ -125,10 +135,6 @@ pub fn classify_hindi_command(spoken: &str) -> VoiceIntent {
 
     if contains_any(&text, &["सवाल", "sawal", "question", "पूछो"]) {
         return VoiceIntent::AskQuestion;
-    }
-
-    if contains_any(&text, &["कैमरा", "camera", "देखो"]) {
-        return VoiceIntent::EnableCamera;
     }
 
     VoiceIntent::UnknownChat

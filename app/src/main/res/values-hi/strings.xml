@@ -63,6 +63,10 @@
     <string name="screen_pinning_steps">ऐप से बाहर जाने से रोकने के लिए: फ़ोन Settings > Security > App Pinning चालू करें, फिर Recent Apps में Ramji आइकन पर टैप कर “Pin” चुनें।</string>
     <string name="gemini_key_label">Gemini API Key</string>
     <string name="gemini_key_hint">अपनी Gemini API Key डालें (केवल इसी फ़ोन में सेव रहेगी)</string>
+    <string name="get_gemini_key_cta">यहाँ से अपनी Gemini API Key लें (Google AI Studio)</string>
+    <string name="btn_share_apk">APK शेयर करें</string>
+    <string name="app_guide_title">App गाइड और वॉइस कमांड्स</string>
+    <string name="app_guide_body">1. लाइव AI बात: ऊपर अपनी Gemini API Key डालें (APK में कोई पहले से डाली हुई Key नहीं है — यह सिर्फ़ आपके फ़ोन में सेव रहती है)।\n2. बोलकर सब कुछ चलाएँ (0-बटन होम स्क्रीन):\n • “कहानी सुनाओ” / “सभी कहानियाँ दिखाओ” — कहानियाँ\n • “भजन सुनाओ” / “नाचो” — भजन गायन और नृत्य\n • “पहेली सुनाओ” / “क्विज़ खेलो” — पहेली खेल व दिव्य तारे\n • “मेरे कितने तारे” — अपने तारे सुनें\n • “ओपन बैक कैमरा” / “ओपन फ्रंट कैमरा” / “कैमरा बंद करो” — कैमरा बदलें या बंद करें\n • “Open settings” / “सेटिंग खोलो” — सेटिंग खोलें\n • “अबाउट खोलो” / “बंद करो” — अबाउट / पॉपअप बंद करें</string>
     <string name="voice_choice_label">रामजी की आवाज़</string>
     <string name="btn_save">सेव करें</string>
     <string name="btn_clear">हटाएं</string>
